@@ -8,6 +8,7 @@ const tickerViewport = document.querySelector('.ticker-viewport');
 const siteSearch = document.querySelector('.site-search');
 const welcomeStorageKey = 'roadToCaWelcomeDismissed';
 const announcements = [
+    { text: 'Next Certificate Level exam: May 2027. View the exam routine.', href: 'index.html#exam-routine' },
     { text: 'New chapter quizzes are now available for Assurance.', href: 'assurance.html' },
     { text: 'Download the latest Certificate Level syllabus.', href: 'syllabus.html' },
     { text: 'Explore subject-wise Certificate Level mock tests.', href: 'mock-test.html' }
