@@ -8,9 +8,16 @@ service cloud.firestore {
         && request.auth.token.email_verified == true;
     }
 
+    function isBlockedUser(userId) {
+      let userPath = /databases/$(database)/documents/users/$(userId);
+      return exists(userPath)
+        && get(userPath).data.get('status', 'active') == 'blocked';
+    }
+
     match /feedback/{feedbackId} {
       allow create: if request.auth != null
         && request.auth.token.email_verified == true
+        && !isBlockedUser(request.auth.uid)
         && request.resource.data.keys().hasOnly([
           'category', 'message', 'page', 'uid', 'email',
           'displayName', 'status', 'createdAt'
@@ -43,12 +50,14 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if request.auth != null
-        && request.auth.uid == userId;
-      allow create, update: if request.auth != null
+      allow get: if isInboxOwner()
+        || (request.auth != null && request.auth.uid == userId);
+      allow list: if isInboxOwner();
+
+      allow create: if request.auth != null
         && request.auth.uid == userId
         && request.resource.data.keys().hasOnly([
-          'displayName', 'email', 'photoURL', 'updatedAt'
+          'displayName', 'email', 'photoURL', 'updatedAt', 'createdAt'
         ])
         && request.resource.data.keys().hasAll([
           'displayName', 'email', 'photoURL', 'updatedAt'
@@ -59,11 +68,45 @@ service cloud.firestore {
         && request.resource.data.email.size() <= 320
         && request.resource.data.photoURL is string
         && request.resource.data.photoURL.size() <= 2048
+        && request.resource.data.updatedAt == request.time
+        && (!('createdAt' in request.resource.data)
+          || request.resource.data.createdAt == request.time);
+
+      // A student may update only their own profile fields, never their
+      // admin-controlled status, and not while blocked.
+      allow update: if request.auth != null
+        && request.auth.uid == userId
+        && !isBlockedUser(userId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['displayName', 'email', 'photoURL', 'updatedAt'])
+        && request.resource.data.keys().hasOnly([
+          'displayName', 'email', 'photoURL', 'updatedAt', 'createdAt',
+          'status', 'blockedAt', 'blockReason'
+        ])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 120
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 320
+        && request.resource.data.photoURL is string
+        && request.resource.data.photoURL.size() <= 2048
         && request.resource.data.updatedAt == request.time;
+
+      // Only the owner can block or unblock a user, and never the owner.
+      allow update: if isInboxOwner()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'blockedAt', 'blockReason'])
+        && request.resource.data.status in ['active', 'blocked']
+        && !(request.resource.data.status == 'blocked'
+          && resource.data.get('email', '') == 'mjhmbrur@gmail.com')
+        && (request.resource.data.blockedAt == null
+          || request.resource.data.blockedAt == request.time)
+        && request.resource.data.blockReason is string
+        && request.resource.data.blockReason.size() <= 200;
 
       match /testResults/{resultId} {
         allow create: if request.auth != null
           && request.auth.uid == userId
+          && !isBlockedUser(userId)
           && request.resource.data.keys().hasOnly([
             'subjectId', 'subjectName', 'testName',
             'score', 'totalQuestions', 'completedAt', 'topicReport'
@@ -129,14 +172,17 @@ service cloud.firestore {
               && request.resource.data.topicReport.topics.size() <= 30))
           && request.resource.data.completedAt == request.time;
 
-        allow get, list: if request.auth != null
-          && request.auth.uid == userId;
+        allow get, list: if isInboxOwner()
+          || (request.auth != null
+            && request.auth.uid == userId
+            && !isBlockedUser(userId));
       }
     }
 
     match /users/{userId}/activities/{activityId} {
       allow create: if request.auth != null
         && request.auth.uid == userId
+        && !isBlockedUser(userId)
         && request.resource.data.keys().hasOnly([
           'subjectId', 'subjectName', 'activityName',
           'score', 'totalQuestions', 'completedAt'
@@ -158,8 +204,19 @@ service cloud.firestore {
         && request.resource.data.score <= request.resource.data.totalQuestions
         && request.resource.data.completedAt == request.time;
 
-      allow get, list: if request.auth != null
-        && request.auth.uid == userId;
+      allow get, list: if isInboxOwner()
+        || (request.auth != null
+          && request.auth.uid == userId
+          && !isBlockedUser(userId));
+    }
+
+    // Admin analysis across all students (collection-group queries).
+    match /{path=**}/testResults/{resultId} {
+      allow get, list: if isInboxOwner();
+    }
+
+    match /{path=**}/activities/{activityId} {
+      allow get, list: if isInboxOwner();
     }
   }
 }

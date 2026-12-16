@@ -66,7 +66,7 @@ function getFeedbackErrorMessage(error) {
         return 'Google sign-in is not enabled for this Firebase project yet.';
     }
     if (error.code === 'permission-denied' || error.code === 'firestore/permission-denied') {
-        return 'Feedback could not be saved. Check that the Firestore security rules have been published.';
+        return 'Feedback could not be saved. Your account may be restricted by the site owner, or the Firestore security rules have not been published.';
     }
     return 'We could not send your feedback. Please try again in a moment.';
 }

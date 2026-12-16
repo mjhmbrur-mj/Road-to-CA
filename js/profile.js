@@ -1,6 +1,6 @@
 import { auth, db, googleProvider } from './firebase-client.js';
 import { browserLocalPersistence, onAuthStateChanged, setPersistence, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { collection, doc, getDocs, orderBy, query, serverTimestamp, setDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { createTopicReport, hasPremiumReportAccess, previewTopicReport, renderTopicReport } from './topic-analysis.js';
 
 const DASHBOARD_CACHE_VERSION = 1;
@@ -231,20 +231,41 @@ function filterActivities(subject) {
 
 historyFilter?.addEventListener('change', (event) => filterActivities(event.target.value));
 
-function updateUserProfile(user) {
-    return setDoc(doc(db, 'users', user.uid), {
-        displayName: user.displayName || '',
-        email: user.email || '',
-        photoURL: user.photoURL || '',
-        updatedAt: serverTimestamp()
-    }, { merge: true }).then(() => true).catch((error) => {
+async function updateUserProfile(user) {
+    try {
+        const userRef = doc(db, 'users', user.uid);
+        const snapshot = await getDoc(userRef);
+        if (snapshot.exists() && snapshot.data().status === 'blocked') return 'blocked';
+        const profile = {
+            displayName: user.displayName || '',
+            email: user.email || '',
+            photoURL: user.photoURL || '',
+            updatedAt: serverTimestamp()
+        };
+        if (!snapshot.exists()) profile.createdAt = serverTimestamp();
+        await setDoc(userRef, profile, { merge: true });
+        return true;
+    } catch (error) {
         console.error('Unable to update the student profile.', error);
         return false;
-    });
+    }
 }
 
 async function loadDashboard(user, version) {
-    const profileUpdate = updateUserProfile(user);
+    const profileResult = await updateUserProfile(user);
+    if (version !== authChangeVersion || auth.currentUser?.uid !== user.uid) return;
+    if (profileResult === 'blocked') {
+        document.getElementById('stat-attempts').textContent = '—';
+        document.getElementById('stat-average').textContent = '—';
+        activityList.replaceChildren();
+        const restricted = document.createElement('p');
+        restricted.className = 'empty-state';
+        restricted.textContent = 'Your account has been restricted by the site owner. Test saving, feedback and your dashboard are unavailable. If you think this is a mistake, contact Road to CA.';
+        activityList.appendChild(restricted);
+        setStatus('Your account is restricted. Please contact Road to CA if you think this is a mistake.', true);
+        return;
+    }
+    const profileUpdate = Promise.resolve(profileResult);
     try {
         const [resultsSnapshot, legacySnapshot] = await Promise.all([
             getDocs(query(
