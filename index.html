@@ -497,7 +497,7 @@
 
         .courses-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 350px), 1fr));
             gap: 2rem;
         }
 
@@ -1024,7 +1024,15 @@
                 transition: none;
             }
         }
+    
+        /* View More: compact subject cards, especially for mobile users */
+        .view-more-btn { width:100%; text-align:center; cursor:pointer; font:inherit; margin-top:.5rem; }
+        .course-chapters { margin-top:1rem; }
+        .course-chapters .chapter-list-preview { max-height:none; overflow:visible; margin-top:0; }
+        .course-chapters .btn { display:block; text-align:center; }
     </style>
+    <noscript><style>.course-chapters{display:block !important}.view-more-btn{display:none}</style></noscript>
+
 </head>
 <body>
 
@@ -1147,11 +1155,12 @@
 
             <!-- 1. Assurance -->
             <div class="course-card">
-                <div>
-                    <div class="card-top">
+                <div><div class="card-top">
                         <h4 class="course-title">Assurance</h4>
                         <span class="chapter-badge">16 Chapters</span>
-                    </div>
+                    </div></div>
+                <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="home-chapters-assurance">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                <div class="course-chapters" id="home-chapters-assurance" hidden>
                     <ul class="chapter-list-preview">
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Concept and Need for Assurance</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Process of Assurance: Obtaining an Engagement</li>
@@ -1170,19 +1179,20 @@
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 15: Fraud, Error & Non-Compliance</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 16: Completion, Review & Reports</li>
                     </ul>
-                </div>
-                <a href="assurance.html" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
+                    <a href="assurance.html" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
                 <a href="assurance.html" class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Learn First</a>
                 <a href="mock-test.html" class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Test You</a>
+                </div>
             </div>
 
             <!-- 2. Accounting -->
             <div class="course-card">
-                <div>
-                    <div class="card-top">
+                <div><div class="card-top">
                         <h4 class="course-title">Accounting</h4>
                         <span class="chapter-badge">15 Chapters</span>
-                    </div>
+                    </div></div>
+                <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="home-chapters-accounting">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                <div class="course-chapters" id="home-chapters-accounting" hidden>
                     <ul class="chapter-list-preview">
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Introduction & Conceptual Framework</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Double-Entry & Accounting Equation</li>
@@ -1200,19 +1210,20 @@
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 14: Partnership Accounts</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 15: Public Financial Management (PFM)</li>
                     </ul>
-                </div>
-                <a href="course-chapters.html?course=accounting" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
+                    <a href="course-chapters.html?course=accounting" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
                 <a href="#" data-upcoming class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Learn First</a>
                 <a href="#" data-upcoming class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Test You</a>
+                </div>
             </div>
 
             <!-- 3. BTF -->
             <div class="course-card">
-                <div>
-                    <div class="card-top">
+                <div><div class="card-top">
                         <h4 class="course-title">Business, Tech & Finance</h4>
                         <span class="chapter-badge">14 Chapters</span>
-                    </div>
+                    </div></div>
+                <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="home-chapters-business-tech-finance">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                <div class="course-chapters" id="home-chapters-business-tech-finance" hidden>
                     <ul class="chapter-list-preview">
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Introduction to Business</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Managing a Business</li>
@@ -1229,19 +1240,20 @@
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 13: Data Analysis</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 14: Developments in Technology</li>
                     </ul>
-                </div>
-                <a href="course-chapters.html?course=btf" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
+                    <a href="course-chapters.html?course=btf" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
                 <a href="course-chapters.html?course=btf&amp;mode=learn" class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Learn First</a>
                 <a href="course-chapters.html?course=btf&amp;mode=test" class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Test You</a>
+                </div>
             </div>
 
             <!-- 4. Management Information -->
             <div class="course-card">
-                <div>
-                    <div class="card-top">
+                <div><div class="card-top">
                         <h4 class="course-title">Management Information</h4>
                         <span class="chapter-badge">11 Chapters</span>
-                    </div>
+                    </div></div>
+                <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="home-chapters-management-information">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                <div class="course-chapters" id="home-chapters-management-information" hidden>
                     <ul class="chapter-list-preview">
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Cost Classification & Concepts</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Material, Labor & Overhead Costs</li>
@@ -1255,19 +1267,20 @@
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 10: Short-term Decision Making</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 11: Management Reporting, Data & Ethics</li>
                     </ul>
-                </div>
-                <a href="course-chapters.html?course=mi" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
+                    <a href="course-chapters.html?course=mi" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
                 <a href="#" data-upcoming class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Learn First</a>
                 <a href="#" data-upcoming class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Test You</a>
+                </div>
             </div>
 
             <!-- 5. Principles of Taxation -->
             <div class="course-card">
-                <div>
-                    <div class="card-top">
+                <div><div class="card-top">
                         <h4 class="course-title">Principles of Taxation</h4>
                         <span class="chapter-badge">5 Modules</span>
-                    </div>
+                    </div></div>
+                <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="home-chapters-principles-of-taxation">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                <div class="course-chapters" id="home-chapters-principles-of-taxation" hidden>
                     <ul class="chapter-list-preview">
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Income Tax Admin, Returns & Ethics</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Income Tax Computation (Heads of Income)</li>
@@ -1275,19 +1288,20 @@
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: VAT System & Compliance</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 5: Customs Act & Excise Duties</li>
                     </ul>
-                </div>
-                <a href="course-chapters.html?course=pot" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
+                    <a href="course-chapters.html?course=pot" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
                 <a href="#" data-upcoming class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Learn First</a>
                 <a href="#" data-upcoming class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Test You</a>
+                </div>
             </div>
 
             <!-- 6. Business Laws -->
             <div class="course-card">
-                <div>
-                    <div class="card-top">
+                <div><div class="card-top">
                         <h4 class="course-title">Business Laws</h4>
                         <span class="chapter-badge">50 Marks</span>
-                    </div>
+                    </div></div>
+                <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="home-chapters-business-laws">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                <div class="course-chapters" id="home-chapters-business-laws" hidden>
                     <ul class="chapter-list-preview">
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: The Contract Act, 1872</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: The Companies Act, 1994</li>
@@ -1295,29 +1309,30 @@
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Negotiable Instruments Act, 1881</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 5: Sale of Goods Act, 1930</li>
                     </ul>
-                </div>
-                <a href="course-chapters.html?course=law" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
+                    <a href="course-chapters.html?course=law" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
                 <a href="#" data-upcoming class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Learn First</a>
                 <a href="#" data-upcoming class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Test You</a>
+                </div>
             </div>
 
             <!-- 7. Information Technology -->
             <div class="course-card">
-                <div>
-                    <div class="card-top">
+                <div><div class="card-top">
                         <h4 class="course-title">Information Technology</h4>
                         <span class="chapter-badge">50 Marks</span>
-                    </div>
+                    </div></div>
+                <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="home-chapters-information-technology">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                <div class="course-chapters" id="home-chapters-information-technology" hidden>
                     <ul class="chapter-list-preview">
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Information Systems & IT Architecture</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Business Software & ERP Systems</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Info Security & Cyber Governance</li>
                         <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Emerging Technologies in Accounting</li>
                     </ul>
-                </div>
-                <a href="course-chapters.html?course=it" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
+                    <a href="course-chapters.html?course=it" class="btn btn-solid" style="text-align: center; margin-top: 1rem;">View All</a>
                 <a href="#" data-upcoming class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Learn First</a>
                 <a href="#" data-upcoming class="btn btn-outline" style="text-align: center; margin-top: 0.75rem;">Test You</a>
+                </div>
             </div>
 
         </div>
@@ -1505,6 +1520,22 @@
             window.setInterval(updateCountdown, 30000);
         });
     </script>
+
+    <script>
+        document.querySelectorAll('.view-more-btn').forEach((button) => {
+            button.addEventListener('click', () => {
+                const panel = document.getElementById(button.getAttribute('aria-controls'));
+                if (!panel) return;
+                const isExpanded = button.getAttribute('aria-expanded') === 'true';
+                button.setAttribute('aria-expanded', String(!isExpanded));
+                panel.hidden = isExpanded;
+                button.innerHTML = isExpanded
+                    ? 'View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>'
+                    : 'View Less <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>';
+            });
+        });
+    </script>
+
 
     <script src="nav.js?v=may-2027"></script>
     <script type="module" src="js/home-profile.js"></script>

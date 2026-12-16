@@ -27,7 +27,7 @@
         .courses-section { max-width:1200px; margin:4rem auto; padding:0 2rem; }
         .section-header { margin-bottom:2.5rem; }
         .section-header h3 { font-family:'Montserrat',sans-serif; font-size:1.8rem; color:var(--deep-maroon); font-weight:700; }
-        .courses-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(350px,1fr)); gap:2rem; }
+        .courses-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr)); gap:2rem; }
         .course-card { background:var(--pure-white); border:1px solid var(--border-color); border-radius:8px; border-top:4px solid var(--primary-maroon); padding:1.8rem; transition:transform .2s ease,box-shadow .2s ease; display:flex; flex-direction:column; justify-content:space-between; }
         .course-card:hover { transform:translateY(-4px); box-shadow:0 10px 20px rgba(107,5,24,.08); }
         .card-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1rem; }
@@ -39,7 +39,15 @@
         .chapter-item { font-size:.85rem; color:var(--text-dark); padding:.4rem 0; border-bottom:1px dashed #F0F0F0; display:flex; align-items:center; gap:8px; }
         .chapter-item i { color:var(--primary-maroon); font-size:.7rem; }
         @media (max-width:768px) { .auth-buttons { display:none; } h1 { font-size:2.2rem; } }
+    
+        /* View More: compact subject cards, especially for mobile users */
+        .view-more-btn { width:100%; text-align:center; cursor:pointer; font:inherit; margin-top:.5rem; }
+        .course-chapters { margin-top:1rem; }
+        .course-chapters .chapter-list-preview { max-height:none; overflow:visible; margin-top:0; }
+        .course-chapters .btn { display:block; text-align:center; }
     </style>
+    <noscript><style>.course-chapters{display:block !important}.view-more-btn{display:none}</style></noscript>
+
 </head>
 <body>
     <header><div class="nav-container"><button class="menu-toggle" type="button" aria-label="Open menu" aria-controls="site-drawer" aria-expanded="false"><span></span></button><a href="index.html" class="brand-logo"><img src="logo.png" alt="Road to CA"></a><form class="site-search" role="search"><input type="search" name="search" placeholder="Search courses &amp; resources..." aria-label="Search courses and resources"><button type="submit" aria-label="Submit search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button></form><a class="profile-link" href="profile.html" aria-label="Open your profile"><i class="fa-solid fa-user" aria-hidden="true"></i><span>Profile</span></a></div></header>
@@ -49,17 +57,159 @@
         <section class="courses-section" id="courses">
             <div class="section-header"><h3>Certificate Level Modules</h3><p style="color:var(--text-muted);">Select a course module to access chapter-wise study notes and practice sets.</p></div>
             <div class="courses-grid">
-                <div class="course-card"><div><div class="card-top"><h4 class="course-title">Assurance</h4><span class="chapter-badge">16 Chapters</span></div><ul class="chapter-list-preview"><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Concept of &amp; Need for Assurance</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Process of Assurance: Obtaining an Engagement</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Process of Assurance: Planning the Assignment</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Process of Assurance: Evidence and Reporting</li></ul></div><a href="assurance.html" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="assurance.html" class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="mock-test.html" class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a></div>
-                <div class="course-card"><div><div class="card-top"><h4 class="course-title">Accounting</h4><span class="chapter-badge">15 Chapters</span></div><ul class="chapter-list-preview"><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Introduction &amp; Conceptual Framework</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Double-Entry &amp; Accounting Equation</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Recording Transactions &amp; Journals</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Ledger Accounts and Trial Balance</li></ul></div><a href="course-chapters.html?course=accounting" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a></div>
-                <div class="course-card"><div><div class="card-top"><h4 class="course-title">Business, Tech &amp; Finance</h4><span class="chapter-badge">14 Chapters</span></div><ul class="chapter-list-preview"><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Introduction to Business</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Managing a Business</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Organisational and Business Structures</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Introduction to Business Strategy</li></ul></div><a href="course-chapters.html?course=btf" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="course-chapters.html?course=btf&amp;mode=learn" class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="course-chapters.html?course=btf&amp;mode=test" class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a></div>
-                <div class="course-card"><div><div class="card-top"><h4 class="course-title">Management Information</h4><span class="chapter-badge">11 Chapters</span></div><ul class="chapter-list-preview"><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Cost Classification &amp; Concepts</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Material, Labor &amp; Overhead Costs</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Marginal vs. Absorption Costing</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Job, Batch &amp; Process Costing</li></ul></div><a href="course-chapters.html?course=mi" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a></div>
-                <div class="course-card"><div><div class="card-top"><h4 class="course-title">Principles of Taxation</h4><span class="chapter-badge">5 Modules</span></div><ul class="chapter-list-preview"><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Income Tax Admin, Returns &amp; Ethics</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Income Tax Computation</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Depreciation, Exemptions &amp; TDS</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: VAT System &amp; Compliance</li></ul></div><a href="course-chapters.html?course=pot" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a></div>
-                <div class="course-card"><div><div class="card-top"><h4 class="course-title">Business Laws</h4><span class="chapter-badge">50 Marks</span></div><ul class="chapter-list-preview"><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: The Contract Act, 1872</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: The Companies Act, 1994</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: The Partnership Act, 1932</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Negotiable Instruments Act, 1881</li></ul></div><a href="course-chapters.html?course=law" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a></div>
-                <div class="course-card"><div><div class="card-top"><h4 class="course-title">Information Technology</h4><span class="chapter-badge">50 Marks</span></div><ul class="chapter-list-preview"><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Information Systems &amp; IT Architecture</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Business Software &amp; ERP Systems</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Info Security &amp; Cyber Governance</li><li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Emerging Technologies in Accounting</li></ul></div><a href="course-chapters.html?course=it" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a></div>
+                <div class="course-card">
+                    <div><div class="card-top"><h4 class="course-title">Assurance</h4><span class="chapter-badge">16 Chapters</span></div></div>
+                    <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="courses-chapters-assurance">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                    <div class="course-chapters" id="courses-chapters-assurance" hidden>
+                        <ul class="chapter-list-preview">
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Concept and Need for Assurance</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Process of Assurance: Obtaining an Engagement</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Process of Assurance: Planning the Assignment</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Process of Assurance: Evidence and Reporting</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 5: Introduction to Internal Control</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 6: Revenue Systems</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 7: Purchase Systems</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 8: Employee Cost</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 9: Internal Control</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 10: Substantive Testing – Income/Expenses</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 11: Audit Documentation & Working Papers</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 12: Professional Ethics & Principles</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 13: Key Financial Statement Figures</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 14: Regulatory Framework & Legal Issues</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 15: Fraud, Error & Non-Compliance</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 16: Completion, Review & Reports</li>
+                    </ul>
+                        <a href="assurance.html" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="assurance.html" class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="mock-test.html" class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a>
+                    </div>
+                </div>
+                <div class="course-card">
+                    <div><div class="card-top"><h4 class="course-title">Accounting</h4><span class="chapter-badge">15 Chapters</span></div></div>
+                    <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="courses-chapters-accounting">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                    <div class="course-chapters" id="courses-chapters-accounting" hidden>
+                        <ul class="chapter-list-preview">
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Introduction & Conceptual Framework</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Double-Entry & Accounting Equation</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Recording Transactions & Journals</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Ledger Accounts and Trial Balance</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 5: Inventory Accounting & Valuation</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 6: Tangible & Intangible Assets</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 7: Accruals, Prepayments & Receivables</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 8: Irrecoverable Debts & Allowances</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 9: Bank Reconciliation Statements</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 10: Errors & Suspense Accounts</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 11: Statement of Profit or Loss</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 12: Statement of Financial Position</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 13: Statement of Cash Flows</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 14: Partnership Accounts</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 15: Public Financial Management (PFM)</li>
+                    </ul>
+                        <a href="course-chapters.html?course=accounting" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a>
+                    </div>
+                </div>
+                <div class="course-card">
+                    <div><div class="card-top"><h4 class="course-title">Business, Tech &amp; Finance</h4><span class="chapter-badge">14 Chapters</span></div></div>
+                    <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="courses-chapters-business-tech-finance">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                    <div class="course-chapters" id="courses-chapters-business-tech-finance" hidden>
+                        <ul class="chapter-list-preview">
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Introduction to Business</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Managing a Business</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Organisational and Business Structures</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Introduction to Business Strategy</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 5: Introduction to Risk Management</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 6: The Finance Function and Financial Information</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 7: Business Finance</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 8: The Accountancy Profession</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 9: Governance and Ethics</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 10: Corporate Governance</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 11: The Economic Environment of Business and Finance</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 12: External Regulation of Business</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 13: Data Analysis</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 14: Developments in Technology</li>
+                    </ul>
+                        <a href="course-chapters.html?course=btf" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="course-chapters.html?course=btf&amp;mode=learn" class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="course-chapters.html?course=btf&amp;mode=test" class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a>
+                    </div>
+                </div>
+                <div class="course-card">
+                    <div><div class="card-top"><h4 class="course-title">Management Information</h4><span class="chapter-badge">11 Chapters</span></div></div>
+                    <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="courses-chapters-management-information">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                    <div class="course-chapters" id="courses-chapters-management-information" hidden>
+                        <ul class="chapter-list-preview">
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Cost Classification & Concepts</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Material, Labor & Overhead Costs</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Marginal vs. Absorption Costing</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Job, Batch & Process Costing</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 5: Cost-Volume-Profit (CVP) Analysis</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 6: Budgeting Techniques & Preparation</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 7: Cash Budgeting & Working Capital</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 8: Standard Costing & Variance Analysis</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 9: Investment Appraisal Techniques</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 10: Short-term Decision Making</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 11: Management Reporting, Data & Ethics</li>
+                    </ul>
+                        <a href="course-chapters.html?course=mi" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a>
+                    </div>
+                </div>
+                <div class="course-card">
+                    <div><div class="card-top"><h4 class="course-title">Principles of Taxation</h4><span class="chapter-badge">5 Modules</span></div></div>
+                    <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="courses-chapters-principles-of-taxation">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                    <div class="course-chapters" id="courses-chapters-principles-of-taxation" hidden>
+                        <ul class="chapter-list-preview">
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Income Tax Admin, Returns & Ethics</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Income Tax Computation (Heads of Income)</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Depreciation, Exemptions & TDS</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: VAT System & Compliance</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 5: Customs Act & Excise Duties</li>
+                    </ul>
+                        <a href="course-chapters.html?course=pot" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a>
+                    </div>
+                </div>
+                <div class="course-card">
+                    <div><div class="card-top"><h4 class="course-title">Business Laws</h4><span class="chapter-badge">50 Marks</span></div></div>
+                    <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="courses-chapters-business-laws">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                    <div class="course-chapters" id="courses-chapters-business-laws" hidden>
+                        <ul class="chapter-list-preview">
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: The Contract Act, 1872</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: The Companies Act, 1994</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: The Partnership Act, 1932</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Negotiable Instruments Act, 1881</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 5: Sale of Goods Act, 1930</li>
+                    </ul>
+                        <a href="course-chapters.html?course=law" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a>
+                    </div>
+                </div>
+                <div class="course-card">
+                    <div><div class="card-top"><h4 class="course-title">Information Technology</h4><span class="chapter-badge">50 Marks</span></div></div>
+                    <button type="button" class="btn btn-solid view-more-btn" aria-expanded="false" aria-controls="courses-chapters-information-technology">View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                    <div class="course-chapters" id="courses-chapters-information-technology" hidden>
+                        <ul class="chapter-list-preview">
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 1: Information Systems & IT Architecture</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 2: Business Software & ERP Systems</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 3: Info Security & Cyber Governance</li>
+                        <li class="chapter-item"><i class="fa-solid fa-angle-right"></i> Ch 4: Emerging Technologies in Accounting</li>
+                    </ul>
+                        <a href="course-chapters.html?course=it" class="btn btn-solid" style="text-align:center; margin-top:1rem;">View All</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Learn First</a><a href="#" data-upcoming class="btn btn-outline" style="text-align:center; margin-top:.75rem;">Test You</a>
+                    </div>
+                </div>
             </div>
         </section>
     </main>
-    <script src="nav.js"></script>
+
+    <script>
+        document.querySelectorAll('.view-more-btn').forEach((button) => {
+            button.addEventListener('click', () => {
+                const panel = document.getElementById(button.getAttribute('aria-controls'));
+                if (!panel) return;
+                const isExpanded = button.getAttribute('aria-expanded') === 'true';
+                button.setAttribute('aria-expanded', String(!isExpanded));
+                panel.hidden = isExpanded;
+                button.innerHTML = isExpanded
+                    ? 'View More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>'
+                    : 'View Less <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>';
+            });
+        });
+    </script>
+
+    <script src="nav.js?v=may-2027"></script>
     <script src="js/pwa-install.js"></script>
 </body>
 </html>
