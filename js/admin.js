@@ -330,20 +330,164 @@ async function toggleBlock(user, button) {
     }
 }
 
+
+// ---- Buy/Sell moderation ----
+let bookListings = [];
+let bookReports = [];
+
+function bookRow(listing) {
+    const row = el('article', 'book-row');
+    if (listing.photoData) {
+        const img = el('img');
+        img.src = listing.photoData;
+        img.alt = '';
+        row.append(img);
+    }
+    const main = el('div', 'main');
+    const title = el('div', 'title', listing.title || 'Untitled book');
+    const pillClass = listing.status === 'pending' ? 'pill pending'
+        : listing.status === 'sold' ? 'pill sold' : 'pill';
+    title.append(el('span', pillClass, listing.status || ''));
+    if (listing.featured) title.append(el('span', 'pill pending', 'Featured'));
+    const meta = [
+        listing.subject, listing.condition, listing.district,
+        `BDT ${Number(listing.price || 0).toLocaleString('en-IN')}${listing.negotiable ? ' (negotiable)' : ''}`,
+        `Seller: ${listing.sellerName || 'Student'}`,
+        dateLabel(listing.createdAt)
+    ].filter(Boolean).join(' · ');
+    main.append(title, el('div', 'meta', meta));
+    row.append(main);
+
+    const actions = el('div', 'actions');
+    const addBtn = (label, cls, fn) => {
+        const b = el('button', `btn small ${cls}`, label);
+        b.type = 'button';
+        b.addEventListener('click', () => fn(b));
+        actions.append(b);
+    };
+    if (listing.status === 'pending') {
+        addBtn('Approve', '', (b) => setListingStatus(listing, 'approved', b));
+        addBtn('Reject', 'danger', (b) => setListingStatus(listing, 'rejected', b));
+    }
+    if (listing.status === 'approved') {
+        addBtn('Take down', 'danger', (b) => setListingStatus(listing, 'rejected', b));
+    }
+    if (listing.status === 'rejected') {
+        addBtn('Approve', '', (b) => setListingStatus(listing, 'approved', b));
+    }
+    addBtn('Remove', 'danger', (b) => removeListing(listing, b));
+    row.append(actions);
+    return row;
+}
+
+async function setListingStatus(listing, status, button) {
+    const verb = status === 'approved' ? 'Approve' : 'Reject/take down';
+    if (!window.confirm(`${verb} "${listing.title}"?`)) return;
+    button.disabled = true;
+    try {
+        await updateDoc(doc(db, 'bookListings', listing.id), { status, updatedAt: serverTimestamp() });
+        listing.status = status;
+        renderBooks();
+        setStatus(status === 'approved'
+            ? `"${listing.title}" is now live in Buy/Sell.`
+            : `"${listing.title}" is no longer visible to students.`);
+    } catch (error) {
+        console.error('Unable to update listing.', error);
+        button.disabled = false;
+        setStatus(error.code === 'permission-denied'
+            ? 'Could not update this listing. The updated Firestore security rules may not be published yet.'
+            : 'Could not update this listing. Check your connection and try again.', 'error');
+    }
+}
+
+async function removeListing(listing, button) {
+    if (!window.confirm(`Remove "${listing.title}" permanently? This also deletes the seller contact for it.`)) return;
+    button.disabled = true;
+    try {
+        const { deleteDoc, writeBatch } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'bookListings', listing.id));
+        batch.delete(doc(db, 'bookContacts', listing.id));
+        await batch.commit();
+        bookListings = bookListings.filter((l) => l.id !== listing.id);
+        renderBooks();
+        setStatus(`"${listing.title}" has been removed.`);
+    } catch (error) {
+        console.error('Unable to remove listing.', error);
+        button.disabled = false;
+        setStatus('Could not remove this listing. Check your connection and try again.', 'error');
+    }
+}
+
+function renderBooks() {
+    const byNewest = (a, b) => (toDate(b.createdAt)?.getTime() || 0) - (toDate(a.createdAt)?.getTime() || 0);
+    const pending = bookListings.filter((l) => l.status === 'pending').sort(byNewest);
+    const live = bookListings.filter((l) => l.status !== 'pending').sort(byNewest);
+    const counts = ['pending', 'approved', 'sold', 'rejected']
+        .map((s) => `${bookListings.filter((l) => l.status === s).length} ${s}`).join(' · ');
+    document.getElementById('book-counts').textContent =
+        `${counts} · ${bookReports.filter((r) => r.status === 'new').length} new report(s)`;
+
+    const pendingBox = document.getElementById('book-pending');
+    pendingBox.replaceChildren(...(pending.length
+        ? pending.map(bookRow)
+        : [emptyBox('No listings waiting for approval.')]));
+    const liveBox = document.getElementById('book-live');
+    liveBox.replaceChildren(...(live.length
+        ? live.map(bookRow)
+        : [emptyBox('No live or sold listings yet.')]));
+
+    const reportsBox = document.getElementById('book-reports');
+    const titleOf = (id) => bookListings.find((l) => l.id === id)?.title || 'Removed listing';
+    reportsBox.replaceChildren(...(bookReports.length
+        ? [...bookReports].sort((a, b) => (toDate(b.createdAt)?.getTime() || 0) - (toDate(a.createdAt)?.getTime() || 0))
+            .map((r) => {
+                const item = el('div', 'item');
+                const main = el('div');
+                main.append(
+                    el('div', '', `${titleOf(r.listingId)} — ${r.reason || ''}`),
+                    el('div', 'meta', `${r.status || 'new'} · ${dateLabel(r.createdAt)}`)
+                );
+                item.append(main);
+                if (r.status === 'new') {
+                    const b = el('button', 'btn small light', 'Mark reviewed');
+                    b.type = 'button';
+                    b.addEventListener('click', async () => {
+                        b.disabled = true;
+                        try {
+                            await updateDoc(doc(db, 'bookReports', r.id), { status: 'reviewed' });
+                            r.status = 'reviewed';
+                            renderBooks();
+                        } catch (error) {
+                            console.error('Unable to review report.', error);
+                            b.disabled = false;
+                            setStatus('Could not update this report. Try again.', 'error');
+                        }
+                    });
+                    item.append(b);
+                }
+                return item;
+            })
+        : [emptyBox('No listing reports. Good — students have not reported any book listing.')]));
+}
+
 function renderAll() {
     renderStats();
     renderCharts();
     renderRecent();
+    renderBooks();
     renderUsers();
 }
 
 async function loadData(version) {
     setStatus('Loading site data…');
-    const [usersResult, resultsResult, activitiesResult, feedbackResult] = await Promise.allSettled([
+    const [usersResult, resultsResult, activitiesResult, feedbackResult, listingsResult, reportsResult] = await Promise.allSettled([
         getDocs(query(collection(db, 'users'), orderBy('updatedAt', 'desc'), limit(1000))),
         getDocs(query(collectionGroup(db, 'testResults'), limit(2000))),
         getDocs(query(collectionGroup(db, 'activities'), limit(2000))),
-        getDocs(query(collection(db, 'feedback'), orderBy('createdAt', 'desc'), limit(500)))
+        getDocs(query(collection(db, 'feedback'), orderBy('createdAt', 'desc'), limit(500))),
+        getDocs(query(collection(db, 'bookListings'), limit(500))),
+        getDocs(query(collection(db, 'bookReports'), limit(200)))
     ]);
     if (version !== authVersion) return;
 
@@ -360,6 +504,13 @@ async function loadData(version) {
     if (feedbackResult.status === 'fulfilled') {
         feedback = feedbackResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
     } else { feedback = []; failed.push('feedback'); }
+
+    if (listingsResult.status === 'fulfilled') {
+        bookListings = listingsResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
+    } else { bookListings = []; failed.push('book listings'); }
+    if (reportsResult.status === 'fulfilled') {
+        bookReports = reportsResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
+    } else { bookReports = []; failed.push('book reports'); }
 
     renderAll();
     if (failed.length) {
@@ -397,7 +548,7 @@ userFilter.addEventListener('change', renderUsers);
 
 onAuthStateChanged(auth, (user) => {
     const version = ++authVersion;
-    users = []; results = []; feedback = [];
+    users = []; results = []; feedback = []; bookListings = []; bookReports = [];
     if (!user) {
         gate.hidden = false;
         panel.hidden = true;

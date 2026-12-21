@@ -218,5 +218,170 @@ service cloud.firestore {
     match /{path=**}/activities/{activityId} {
       allow get, list: if isInboxOwner();
     }
+
+    // ---- Buy/Sell (C2C old-book marketplace, Phase 1) ----
+    function isActiveStudent() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && !isBlockedUser(request.auth.uid);
+    }
+
+    function validListingFields(data) {
+      return data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.subject in [
+          'Assurance', 'Accounting', 'Business, Tech & Finance',
+          'Management Information', 'Principles of Taxation',
+          'Business Laws', 'Information Technology', 'Other'
+        ]
+        && data.author is string && data.author.size() <= 100
+        && data.edition is string && data.edition.size() <= 60
+        && data.condition in ['Like new', 'Good', 'Used', 'Worn']
+        && data.price is int && data.price >= 1 && data.price <= 100000
+        && data.negotiable is bool
+        && data.district is string && data.district.size() > 0 && data.district.size() <= 60
+        && data.photoData is string && data.photoData.size() <= 180000
+        && data.sellerName is string && data.sellerName.size() <= 120;
+    }
+
+    match /bookListings/{listingId} {
+      // Public browsing: only approved (and sold, for ratings) listings.
+      // Pending/rejected listings are visible to their seller and the owner.
+      allow get, list: if resource.data.status in ['approved', 'sold']
+        || isInboxOwner()
+        || (request.auth != null && resource.data.sellerUid == request.auth.uid);
+
+      allow create: if isActiveStudent()
+        && request.resource.data.keys().hasOnly([
+          'title', 'subject', 'author', 'edition', 'condition', 'price',
+          'negotiable', 'district', 'photoData', 'sellerUid', 'sellerName',
+          'status', 'featured', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'title', 'subject', 'author', 'edition', 'condition', 'price',
+          'negotiable', 'district', 'photoData', 'sellerUid', 'sellerName',
+          'status', 'featured', 'createdAt', 'updatedAt'
+        ])
+        && validListingFields(request.resource.data)
+        && request.resource.data.sellerUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.featured == false
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      // Seller edits own listing (price/details, or approved -> sold).
+      // A seller can never approve, reject or feature their own listing.
+      allow update: if isActiveStudent()
+        && resource.data.sellerUid == request.auth.uid
+        && request.resource.data.sellerUid == resource.data.sellerUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.featured == resource.data.featured
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'author', 'edition', 'condition', 'price', 'negotiable',
+          'district', 'photoData', 'status', 'updatedAt'
+        ])
+        && validListingFields(request.resource.data)
+        && request.resource.data.updatedAt == request.time
+        && (request.resource.data.status == resource.data.status
+          || (resource.data.status == 'approved'
+            && request.resource.data.status == 'sold'));
+
+      // Owner approves, rejects or takes down listings; owner may also
+      // set the featured flag in a later phase.
+      allow update: if isInboxOwner()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'featured', 'updatedAt'])
+        && request.resource.data.status in ['pending', 'approved', 'rejected', 'sold']
+        && request.resource.data.featured is bool
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isInboxOwner()
+        || (isActiveStudent() && resource.data.sellerUid == request.auth.uid);
+    }
+
+    // Seller WhatsApp numbers: separate collection, never public.
+    // Only signed-in, non-blocked students can read a contact, and only
+    // for a listing that is approved or sold (or their own / owner's).
+    match /bookContacts/{listingId} {
+      allow get: if isInboxOwner()
+        || (request.auth != null && resource.data.sellerUid == request.auth.uid)
+        || (isActiveStudent()
+          && get(/databases/$(database)/documents/bookListings/$(listingId))
+              .data.status in ['approved', 'sold']);
+      allow list: if isInboxOwner();
+
+      allow create: if isActiveStudent()
+        && request.resource.data.keys().hasOnly(['sellerUid', 'whatsapp', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['sellerUid', 'whatsapp', 'updatedAt'])
+        && request.resource.data.sellerUid == request.auth.uid
+        && request.resource.data.whatsapp is string
+        && request.resource.data.whatsapp.matches('8801[3-9][0-9]{8}')
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isActiveStudent()
+        && resource.data.sellerUid == request.auth.uid
+        && request.resource.data.sellerUid == resource.data.sellerUid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['whatsapp', 'updatedAt'])
+        && request.resource.data.whatsapp is string
+        && request.resource.data.whatsapp.matches('8801[3-9][0-9]{8}')
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isInboxOwner()
+        || (isActiveStudent() && resource.data.sellerUid == request.auth.uid);
+    }
+
+    // Seller ratings: one per buyer per sold listing, never on own book.
+    // Public read so average ratings can be shown and sorted for everyone.
+    match /bookRatings/{ratingId} {
+      allow get, list: if true;
+
+      allow create: if isActiveStudent()
+        && ratingId == request.resource.data.listingId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'listingId', 'sellerUid', 'buyerUid', 'stars', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'listingId', 'sellerUid', 'buyerUid', 'stars', 'createdAt'
+        ])
+        && request.resource.data.buyerUid == request.auth.uid
+        && request.resource.data.sellerUid != request.auth.uid
+        && request.resource.data.stars is int
+        && request.resource.data.stars >= 1
+        && request.resource.data.stars <= 5
+        && request.resource.data.createdAt == request.time
+        && get(/databases/$(database)/documents/bookListings/$(request.resource.data.listingId))
+            .data.status == 'sold'
+        && get(/databases/$(database)/documents/bookListings/$(request.resource.data.listingId))
+            .data.sellerUid == request.resource.data.sellerUid;
+
+      allow update: if false;
+      allow delete: if isInboxOwner();
+    }
+
+    match /bookReports/{reportId} {
+      allow create: if isActiveStudent()
+        && request.resource.data.keys().hasOnly([
+          'listingId', 'reporterUid', 'reason', 'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'listingId', 'reporterUid', 'reason', 'status', 'createdAt'
+        ])
+        && request.resource.data.listingId is string
+        && request.resource.data.listingId.size() > 0
+        && request.resource.data.listingId.size() <= 128
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0
+        && request.resource.data.reason.size() <= 500
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time;
+
+      allow get, list: if isInboxOwner();
+      allow update: if isInboxOwner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['new', 'reviewed'];
+      allow delete: if isInboxOwner();
+    }
+
   }
 }

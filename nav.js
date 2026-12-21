@@ -11,7 +11,8 @@ const announcements = [
     { text: 'Next Certificate Level exam: May 2027. View the exam routine.', href: 'index.html#exam-routine' },
     { text: 'New chapter quizzes are now available for Assurance.', href: 'assurance.html' },
     { text: 'Download the latest Certificate Level syllabus.', href: 'syllabus.html' },
-    { text: 'Explore subject-wise Certificate Level mock tests.', href: 'mock-test.html' }
+    { text: 'Explore subject-wise Certificate Level mock tests.', href: 'mock-test.html' },
+    { text: 'New: Buy/Sell — buy and sell old CA books with other students.', href: 'book-bazaar.html' }
 ];
 
 function showFirstVisitWelcome() {
@@ -144,6 +145,7 @@ if (siteSearch) {
         { href: 'courses.html', terms: ['course', 'courses', 'accounting', 'assurance', 'tax', 'business', 'technology', 'finance', 'management', 'information', 'law'] },
         { href: 'syllabus.html', terms: ['syllabus', 'curriculum', 'icab', 'subject'] },
         { href: 'mock-test.html', terms: ['mock', 'exam', 'test', 'practice', 'simulation'] },
+        { href: 'book-bazaar.html', terms: ['book', 'bazaar', 'buy', 'sell', 'old book', 'used book'] },
     ];
 
     siteSearch.addEventListener('submit', (event) => {

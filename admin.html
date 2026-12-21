@@ -81,6 +81,14 @@
         .item:last-child{border-bottom:none}
         .item .meta{color:var(--muted);font-size:.8rem}
         .score{font-weight:800;color:var(--maroon);white-space:nowrap}
+        .book-row{display:flex;gap:1rem;align-items:flex-start;flex-wrap:wrap;background:#fff;border:1px solid var(--border);border-radius:14px;padding:1rem;margin-bottom:.8rem}
+        .book-row img{width:72px;height:72px;object-fit:cover;border-radius:10px;background:#F1E7D2}
+        .book-row .main{flex:1;min-width:min(100%,230px)}
+        .book-row .title{font-weight:700;overflow-wrap:anywhere}
+        .book-row .meta{color:var(--muted);font-size:.82rem;overflow-wrap:anywhere}
+        .book-row .actions{display:flex;gap:.5rem;flex-wrap:wrap}
+        .pill.pending{background:#FFF4D6;color:#6D5200}
+        .pill.sold{background:#FDECEC;color:#8A1C1C}
         @media(max-width:640px){.user-stats{gap:1rem}.toolbar .btn,.toolbar select{flex:1}.gate{margin-top:1rem}}
     </style>
 </head>
@@ -158,6 +166,19 @@
                     <div class="list" id="recent-activity"></div>
                 </section>
             </div>
+
+
+            <div class="section-head">
+                <h2>Buy/Sell listings</h2>
+                <span class="hint" id="book-counts" style="color:var(--muted);font-size:.86rem"></span>
+            </div>
+            <p class="hint" style="color:var(--muted);font-size:.86rem">Approve a listing to make it visible to everyone. Reject or remove anything fake or unsafe. Phase 1 is free with direct deals between students — no commission.</p>
+            <h3 style="font-family:'Montserrat',sans-serif;color:var(--deep)">Waiting for approval</h3>
+            <div id="book-pending"></div>
+            <h3 style="font-family:'Montserrat',sans-serif;color:var(--deep)">Live and sold listings</h3>
+            <div id="book-live"></div>
+            <h3 style="font-family:'Montserrat',sans-serif;color:var(--deep)">Listing reports</h3>
+            <div id="book-reports"></div>
 
             <div class="section-head">
                 <h2>Users</h2>

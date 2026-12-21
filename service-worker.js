@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-to-ca-site-shell-v10';
+const CACHE_NAME = 'road-to-ca-site-shell-v11';
 const APP_SHELL = [
     'index.html',
     'assurance.html',
@@ -7,6 +7,7 @@ const APP_SHELL = [
     'courses.html',
     'mock-test.html',
     'profile.html',
+    'book-bazaar.html',
     'resources.html',
     'syllabus.html',
     'manifest.webmanifest',
@@ -17,6 +18,8 @@ const APP_SHELL = [
     'js/assurance-mock-tests.js',
     'js/assurance-mock-test.js',
     'js/profile.js',
+    'js/book-bazaar.js',
+    'js/book-bazaar-logic.js',
     'js/topic-analysis.js',
     'js/activity-tracker.js',
     'js/firebase-client.js',

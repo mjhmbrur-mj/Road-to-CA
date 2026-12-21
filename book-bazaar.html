@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="apple-touch-icon" href="./icons/road-to-ca-180.png">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <meta name="theme-color" content="#6B0518">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Road to CA">
+    <title>Buy/Sell — Buy &amp; Sell Old CA Books | Road to CA</title>
+    <meta name="description" content="Buy and sell old ICAB Certificate Level books with other CA students in Bangladesh. Free listings, direct deals between students.">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="nav.css">
+    <style>
+        :root{--primary-maroon:#6B0518;--deep-maroon:#4A000E;--gold:#C9A227;--cream:#FBF6EC;--pure-white:#FFF;--off-white:#F8F9FA;--text-dark:#1F1F1F;--text-muted:#6C757D;--border-color:#E7DCC8;--pill-bg:rgba(107,5,24,.08);--green:#1B5E20;--green-bg:#E8F5E9;--red:#8A1C1C;--red-bg:#FDECEC}
+        *{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
+        body{background:var(--cream);color:var(--text-dark);line-height:1.6}
+        header{background:var(--pure-white);border-bottom:1px solid var(--border-color);position:sticky;top:0;z-index:1000;box-shadow:0 2px 4px rgba(0,0,0,.03)}
+        .nav-container{max-width:1200px;margin:0 auto;padding:1rem 2rem;display:flex;justify-content:space-between;align-items:center}
+        .brand-logo{display:flex;align-items:center;gap:12px;text-decoration:none}
+        .site-logo{width:170px;height:58px;display:block;object-fit:contain}
+        .wrap{width:min(1180px,100% - 2rem);margin:auto}
+        .hero{background:linear-gradient(135deg,var(--deep-maroon),var(--primary-maroon));color:#fff;padding:2.2rem 0 2rem}
+        .hero .eyebrow{color:#F3D27A;font-size:.72rem;font-weight:800;letter-spacing:.14em}
+        .hero h1{font:800 clamp(1.7rem,5vw,2.6rem)/1.15 'Montserrat',sans-serif;margin:.4rem 0}
+        .hero p{opacity:.92;max-width:640px}
+        .hero-actions{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.2rem}
+        main{padding:1.4rem 0 5.5rem}
+        .btn{min-height:2.8rem;padding:.65rem 1.1rem;border:1px solid var(--primary-maroon);border-radius:9px;background:var(--primary-maroon);color:#fff;font:700 .9rem 'Inter',sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:.5rem;justify-content:center}
+        .btn:hover{background:var(--deep-maroon)}
+        .btn.gold{background:var(--gold);border-color:var(--gold);color:var(--deep-maroon)}
+        .btn.light{background:#fff;color:var(--deep-maroon);border-color:var(--border-color)}
+        .btn.danger{background:#fff;color:var(--red);border-color:#E3A6A6}
+        .btn.small{min-height:2.4rem;padding:.45rem .8rem;font-size:.82rem}
+        .btn:disabled{opacity:.6;cursor:wait}
+        .safety{display:flex;gap:.7rem;background:#FFF4D6;border:1px solid #EAD9A0;color:#5C4700;border-radius:12px;padding:.95rem 1.05rem;margin-bottom:1.2rem;font-size:.9rem}
+        .safety i{margin-top:.2rem}
+        .status{margin:0 0 1rem;padding:.85rem 1rem;border-radius:10px;background:var(--green-bg);color:var(--green);font-size:.92rem}
+        .status.is-error{background:var(--red-bg);color:var(--red)}
+        .status.is-warn{background:#FFF4D6;color:#6D5200}
+        [hidden]{display:none!important}
+        .filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr;gap:.65rem;background:#fff;border:1px solid var(--border-color);border-radius:14px;padding:1rem;margin-bottom:1.2rem}
+        .filters label{font-size:.72rem;font-weight:800;color:var(--deep-maroon);letter-spacing:.04em;display:grid;gap:.3rem}
+        .filters input,.filters select,.field input,.field select,.field textarea{width:100%;min-height:2.7rem;padding:.6rem .75rem;border:1px solid var(--border-color);border-radius:9px;background:#fff;font:500 .92rem 'Inter',sans-serif;color:var(--text-dark)}
+        .filters input:focus,.filters select:focus,.field input:focus,.field select:focus,.field textarea:focus{outline:3px solid rgba(201,162,39,.35);border-color:var(--gold)}
+        .section-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:1.8rem 0 .9rem}
+        .section-head h2{font:800 1.3rem 'Montserrat',sans-serif;color:var(--deep-maroon)}
+        .count{color:var(--text-muted);font-size:.88rem}
+        .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:1rem}
+        .book{background:#fff;border:1px solid var(--border-color);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 16px rgba(74,0,14,.05)}
+        .book .photo{width:100%;height:180px;object-fit:cover;background:var(--pill-bg);display:block}
+        .book .no-photo{height:180px;display:grid;place-items:center;background:linear-gradient(135deg,var(--pill-bg),#F3E7CE);color:var(--primary-maroon);font-size:2.6rem}
+        .book .body{padding:.95rem 1rem 1.05rem;display:flex;flex-direction:column;gap:.35rem;flex:1}
+        .book h3{font:700 1.02rem/1.35 'Montserrat',sans-serif;color:var(--deep-maroon);overflow-wrap:anywhere}
+        .meta{color:var(--text-muted);font-size:.83rem;overflow-wrap:anywhere}
+        .price{font:800 1.25rem 'Montserrat',sans-serif;color:var(--primary-maroon)}
+        .price small{font:600 .75rem 'Inter',sans-serif;color:var(--text-muted)}
+        .tags{display:flex;gap:.4rem;flex-wrap:wrap}
+        .tag{padding:.12rem .55rem;border-radius:999px;background:var(--pill-bg);color:var(--primary-maroon);font-size:.7rem;font-weight:800}
+        .tag.featured{background:var(--gold);color:var(--deep-maroon)}
+        .tag.sold{background:var(--red-bg);color:var(--red)}
+        .tag.pending{background:#FFF4D6;color:#6D5200}
+        .tag.approved{background:var(--green-bg);color:var(--green)}
+        .stars{color:var(--gold);letter-spacing:.12em}
+        .stars .off{color:#D8CDB4}
+        .book .actions{margin-top:auto;padding-top:.7rem;display:flex;gap:.5rem;flex-wrap:wrap}
+        .book .actions .btn{flex:1}
+        .empty{color:var(--text-muted);text-align:center;padding:2.2rem 1rem;border:1px dashed var(--border-color);border-radius:14px;background:#fff}
+        .empty i{font-size:2rem;color:var(--primary-maroon);display:block;margin-bottom:.6rem}
+        .card{background:#fff;border:1px solid var(--border-color);border-radius:14px;padding:1.25rem;box-shadow:0 4px 16px rgba(74,0,14,.05)}
+        .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+        .field{display:grid;gap:.35rem}
+        .field.full{grid-column:1/-1}
+        .field label{font-size:.8rem;font-weight:700;color:var(--deep-maroon)}
+        .field .hint{font-size:.76rem;color:var(--text-muted)}
+        .check{display:flex;gap:.55rem;align-items:center;font-size:.9rem;font-weight:600;color:var(--deep-maroon)}
+        .check input{width:1.15rem;height:1.15rem;accent-color:var(--primary-maroon)}
+        .photo-preview{max-width:180px;border-radius:10px;border:1px solid var(--border-color)}
+        .rate-row{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}
+        .rate-row button{border:0;background:transparent;font-size:1.45rem;color:#D8CDB4;cursor:pointer;padding:.1rem}
+        .rate-row button.on{color:var(--gold)}
+        footer{background:var(--deep-maroon);color:#fff;padding:2rem 0 5.5rem;margin-top:2rem}
+        footer .wrap{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+        footer a{color:#F3D27A}
+        @media(max-width:900px){.filters{grid-template-columns:1fr 1fr}.filters .search-field{grid-column:1/-1}}
+        @media(max-width:640px){.form-grid{grid-template-columns:1fr}.nav-container{padding:.7rem 1rem}.site-logo{width:130px;height:44px}}
+        @media(max-width:768px){.bottom-nav{display:flex}body{padding-bottom:4.6rem}}
+    </style>
+</head>
+<body>
+    <header>
+        <div class="nav-container">
+            <button class="menu-toggle" type="button" aria-label="Open menu" aria-controls="site-drawer" aria-expanded="false"><span></span></button>
+            <a href="index.html" class="brand-logo"><img class="site-logo" src="logo.png" alt="Road to CA"></a>
+            <a class="profile-link" href="profile.html" aria-label="Open your profile"><i class="fa-solid fa-user" aria-hidden="true"></i><span>Profile</span></a>
+        </div>
+    </header>
+
+    <section class="announcement-ticker" aria-label="Latest">
+        <strong class="ticker-label">LATEST</strong>
+        <div class="ticker-viewport"><div class="ticker-track" id="announcementTrack"></div></div>
+    </section>
+
+    <div class="drawer-overlay" data-drawer-close></div>
+    <aside class="site-drawer" id="site-drawer" aria-hidden="true">
+        <div class="drawer-heading"><h2>Menu</h2><button class="drawer-close" type="button" aria-label="Close menu">&times;</button></div>
+        <nav class="drawer-links" aria-label="Main menu">
+            <a href="index.html" data-page="home"><i class="fa-solid fa-house" aria-hidden="true"></i>Home</a>
+            <a href="courses.html" data-page="courses"><i class="fa-solid fa-book-open" aria-hidden="true"></i>Courses</a>
+            <a href="resources.html" data-page="resources"><i class="fa-solid fa-folder-open" aria-hidden="true"></i>Resources</a>
+            <a href="book-bazaar.html" data-page="book-bazaar"><i class="fa-solid fa-book" aria-hidden="true"></i>Buy/Sell</a>
+            <a href="profile.html" data-page="profile"><i class="fa-solid fa-user" aria-hidden="true"></i>Profile</a>
+        </nav>
+    </aside>
+
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+        <a href="index.html" data-page="home"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Home</span></a>
+        <a href="courses.html" data-page="courses"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Courses</span></a>
+        <a href="resources.html" data-page="resources"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><span>Resources</span></a>
+        <a href="book-bazaar.html" data-page="book-bazaar"><i class="fa-solid fa-book" aria-hidden="true"></i><span>Buy/Sell</span></a>
+        <a href="profile.html" data-page="profile"><i class="fa-solid fa-user" aria-hidden="true"></i><span>Profile</span></a>
+    </nav>
+
+    <section class="hero">
+        <div class="wrap">
+            <p class="eyebrow">BUY/SELL · FREE FOR STUDENTS</p>
+            <h1>Buy &amp; sell old CA books</h1>
+            <p>Passed a subject? Sell your book to a junior student. Need a book? Buy it used, at a student-friendly price. Listings are free and deals are direct between students.</p>
+            <div class="hero-actions">
+                <button class="btn gold" id="sell-scroll" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i> Sell a Book</button>
+                <button class="btn light" id="auth-button" type="button"><i class="fa-brands fa-google" aria-hidden="true"></i> <span id="auth-label">Sign in with Google</span></button>
+            </div>
+            <p class="meta" id="auth-note" style="color:#F3D27A;margin-top:.7rem">Sign in to sell a book, contact sellers and rate sellers. Browsing is open to everyone.</p>
+        </div>
+    </section>
+
+    <main class="wrap">
+        <p class="status" id="bazaar-status" role="status" aria-live="polite" hidden></p>
+
+        <div class="safety" role="note">
+            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+            <p><strong>Stay safe:</strong> meet the other student in a public place, check the book before paying, and never pay in advance to someone you do not know. Road to CA only connects students — payment and delivery are between you two.</p>
+        </div>
+
+        <form class="filters" id="filters" aria-label="Search and filter books">
+            <label class="search-field">Search by book name
+                <input type="search" id="filter-search" placeholder="e.g. Assurance, Taxation, author name…">
+            </label>
+            <label>Subject
+                <select id="filter-subject"><option value="">All subjects</option></select>
+            </label>
+            <label>District
+                <select id="filter-district"><option value="">All districts</option></select>
+            </label>
+            <label>Condition
+                <select id="filter-condition"><option value="">Any condition</option></select>
+            </label>
+            <label>Sort by
+                <select id="filter-sort">
+                    <option value="newest">Newest first</option>
+                    <option value="price-low">Price: lowest first</option>
+                    <option value="price-high">Price: highest first</option>
+                    <option value="rating-high">Seller rating: highest first</option>
+                    <option value="rating-low">Seller rating: lowest first</option>
+                </select>
+            </label>
+        </form>
+
+        <div class="section-head">
+            <h2>Books for sale</h2>
+            <span class="count" id="listing-count"></span>
+        </div>
+        <div class="grid" id="listing-grid"></div>
+        <div class="empty" id="listing-empty" hidden>
+            <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+            <strong>No books here yet.</strong><br>
+            Be the first student to sell an old CA book — tap “Sell a Book” above. Listings appear after a quick approval check.
+        </div>
+
+        <div class="section-head" id="sold-head" hidden>
+            <h2>Recently sold</h2>
+            <span class="count">Bought one of these? Rate the seller to help other students.</span>
+        </div>
+        <div class="grid" id="sold-grid"></div>
+
+        <div class="section-head" id="sell">
+            <h2>Sell a Book</h2>
+            <span class="count">Free listing · shown after approval</span>
+        </div>
+        <section class="card">
+            <p id="sell-signed-out">Please sign in with Google first, so buyers can trust your listing and contact you safely.
+                <button class="btn small" id="sell-sign-in" type="button" style="margin-left:.5rem"><i class="fa-brands fa-google" aria-hidden="true"></i> Sign in</button>
+            </p>
+            <form id="sell-form" hidden>
+                <div class="form-grid">
+                    <div class="field full">
+                        <label for="sell-title">Book title *</label>
+                        <input id="sell-title" required maxlength="140" placeholder="e.g. Assurance — ICAB Study Manual">
+                    </div>
+                    <div class="field">
+                        <label for="sell-subject">Subject *</label>
+                        <select id="sell-subject" required></select>
+                    </div>
+                    <div class="field">
+                        <label for="sell-condition">Condition *</label>
+                        <select id="sell-condition" required></select>
+                    </div>
+                    <div class="field">
+                        <label for="sell-author">Author / publisher</label>
+                        <input id="sell-author" maxlength="100" placeholder="Optional">
+                    </div>
+                    <div class="field">
+                        <label for="sell-edition">Edition / year</label>
+                        <input id="sell-edition" maxlength="60" placeholder="e.g. 2025 edition">
+                    </div>
+                    <div class="field">
+                        <label for="sell-price">Price (BDT) *</label>
+                        <input id="sell-price" type="number" min="1" max="100000" step="1" required placeholder="e.g. 400">
+                    </div>
+                    <div class="field">
+                        <label for="sell-district">Your district *</label>
+                        <input id="sell-district" required maxlength="60" placeholder="e.g. Rangpur" list="district-list">
+                        <datalist id="district-list"></datalist>
+                    </div>
+                    <div class="field">
+                        <label for="sell-whatsapp">WhatsApp number *</label>
+                        <input id="sell-whatsapp" type="tel" required maxlength="20" placeholder="01XXXXXXXXX">
+                        <span class="hint">Shown only to signed-in students, never publicly.</span>
+                    </div>
+                    <div class="field">
+                        <label for="sell-photo">Book photo</label>
+                        <input id="sell-photo" type="file" accept="image/*">
+                        <span class="hint">Optional. It is compressed automatically to save data.</span>
+                        <img class="photo-preview" id="photo-preview" alt="Your book photo preview" hidden>
+                    </div>
+                    <label class="check"><input type="checkbox" id="sell-negotiable"> Price is negotiable</label>
+                </div>
+                <div style="margin-top:1.1rem;display:flex;gap:.7rem;flex-wrap:wrap">
+                    <button class="btn" id="sell-submit" type="submit"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Submit listing for approval</button>
+                </div>
+                <p class="meta" style="margin-top:.7rem">Your listing goes to the Road to CA owner for a quick check first. It becomes visible to everyone after approval.</p>
+            </form>
+        </section>
+
+        <div class="section-head" id="my-head" hidden>
+            <h2>My listings</h2>
+            <span class="count">Mark sold when your book is gone, so buyers are not confused.</span>
+        </div>
+        <div class="grid" id="my-grid"></div>
+    </main>
+
+    <footer>
+        <div class="wrap">
+            <span>&copy; 2026 Road to CA. Buy/Sell connects students; deals are direct between buyer and seller.</span>
+            <a href="index.html">Back to Home</a>
+        </div>
+    </footer>
+
+    <script src="nav.js?v=book-bazaar"></script>
+    <script type="module" src="js/book-bazaar.js"></script>
+</body>
+</html>
