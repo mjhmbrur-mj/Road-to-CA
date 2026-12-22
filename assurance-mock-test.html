@@ -22,8 +22,6 @@
         .site-search { display:flex; margin-left:auto; }
         .site-search input { min-width:0; padding:.55rem .7rem; border:1px solid var(--border-color); border-radius:6px 0 0 6px; }
         .site-search button { border:0; border-radius:0 6px 6px 0; padding:.55rem .8rem; background:var(--primary-maroon); color:var(--pure-white); }
-        .profile-link { color:var(--deep-maroon); text-decoration:none; }
-        .profile-link span { margin-left:.4rem; }
         .hero { padding:2.5rem 1.5rem; background:var(--off-white); border-bottom:1px solid var(--border-color); }
         .hero-inner,.exam-container { width:min(1000px,100%); margin:auto; }
         .eyebrow { color:var(--primary-maroon); font-size:.8rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
@@ -55,7 +53,7 @@
         .result h2 { margin:0 0 .25rem; font:700 1.3rem 'Montserrat',sans-serif; }
         .result p { margin:.25rem 0; }
         .error { padding:1rem; border-left:4px solid #B91C1C; background:#FEF2F2; color:#7F1D1D; }
-        @media (max-width:768px) { .nav-container { padding:.75rem 1rem; gap:.5rem; }.brand-logo img { width:105px; height:38px; }.site-search { flex-basis:140px; }.site-search input { width:100%; }.profile-link span { display:none; }.exam-container { padding:1.2rem .8rem 4rem; }.exam-toolbar { top:70px; } }
+        @media (max-width:768px) { .nav-container { padding:.75rem 1rem; gap:.5rem; }.brand-logo img { width:105px; height:38px; }.site-search { flex-basis:140px; }.site-search input { width:100%; }.exam-container { padding:1.2rem .8rem 4rem; }.exam-toolbar { top:70px; } }
     </style>
 </head>
 <body>
@@ -67,7 +65,6 @@
                 <input type="search" name="search" placeholder="Search courses &amp; resources..." aria-label="Search courses and resources">
                 <button type="submit" aria-label="Submit search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button>
             </form>
-            <a class="profile-link" href="profile.html" aria-label="Open your profile"><i class="fa-solid fa-user" aria-hidden="true"></i><span>Profile</span></a>
         </div>
     </header>
     <section class="announcement-ticker" aria-label="Latest">

@@ -193,8 +193,8 @@ document.querySelectorAll('[data-page]').forEach((link) => {
     const profile = document.createElement('div');
     profile.className = 'drawer-profile';
     profile.innerHTML = `
-        <span class="drawer-profile-avatar drawer-profile-initial" data-drawer-initial aria-hidden="true">?</span>
-        <img class="drawer-profile-avatar" data-drawer-photo alt="" hidden>
+        <span class="drawer-profile-avatar drawer-profile-initial" data-drawer-initial aria-hidden="true"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
+        <img class="drawer-profile-avatar" data-drawer-photo alt="" referrerpolicy="no-referrer" hidden>
         <div>
             <div class="drawer-profile-name" data-drawer-name>Welcome, Student</div>
             <div class="drawer-profile-meta" data-drawer-meta>Sign in to track your progress</div>
@@ -218,7 +218,7 @@ document.querySelectorAll('[data-page]').forEach((link) => {
         metaEl.textContent = 'Sign in to track your progress';
         photoEl.hidden = true;
         initialEl.hidden = false;
-        initialEl.textContent = '?';
+        initialEl.innerHTML = '<i class="fa-solid fa-user" aria-hidden="true"></i>';
         authBtn.href = 'profile.html';
         authBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i><span>Sign in</span>';
         authBtn.onclick = null;
@@ -231,14 +231,30 @@ document.querySelectorAll('[data-page]').forEach((link) => {
         metaEl.textContent = last && !Number.isNaN(last.getTime())
             ? 'Last login ' + last.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
             : (user.email || 'Signed in');
+        const initial = name.trim().charAt(0).toUpperCase() || 'S';
+        initialEl.textContent = initial;
+        initialEl.hidden = false;
+        photoEl.hidden = true;
+        photoEl.removeAttribute('src');
         if (user.photoURL) {
-            photoEl.src = user.photoURL;
-            photoEl.hidden = false;
-            initialEl.hidden = true;
+            const photoURL = user.photoURL;
+            photoEl.onload = () => {
+                if (photoEl.src !== photoURL) return;
+                photoEl.hidden = false;
+                initialEl.hidden = true;
+            };
+            photoEl.onerror = () => {
+                if (photoEl.src !== photoURL) return;
+                photoEl.hidden = true;
+                photoEl.removeAttribute('src');
+                initialEl.textContent = initial;
+                initialEl.hidden = false;
+            };
+            photoEl.referrerPolicy = 'no-referrer';
+            photoEl.src = photoURL;
         } else {
-            photoEl.hidden = true;
-            initialEl.hidden = false;
-            initialEl.textContent = name.trim().charAt(0).toUpperCase() || 'S';
+            photoEl.onload = null;
+            photoEl.onerror = null;
         }
         authBtn.removeAttribute('href');
         authBtn.innerHTML = '<i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i><span>Logout</span>';
