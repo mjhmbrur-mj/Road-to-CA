@@ -74,6 +74,7 @@ html, body { overflow-x: hidden; }
 @keyframes ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } }
 @media (max-width: 768px) { .bottom-nav { display: flex; } body { padding-bottom: 4.6rem; } .site-logo, .brand-logo img { width: 130px !important; height: 46px !important; } .auth-buttons { display: none !important; } @media (max-width: 600px) { .announcement-ticker { min-height: 2.75rem; } .ticker-label { padding: .65rem .75rem; font-size: .62rem; } .ticker-label::after { margin-left: .75rem; } .ticker-item { padding: 0 1.5rem; font-size: .82rem; } }
+}
 @media (max-width: 390px) { .nav-container { gap: .35rem !important; } .site-search { flex-basis: 128px; } .site-search input { padding-left: .7rem; font-size: .75rem; } }
 .pwa-install-launcher { display: none !important; }
 .pwa-install-launcher:hover { transform: translateY(-2px); background: var(--deep-maroon, #4A000E); box-shadow: 0 8px 22px rgba(74, 0, 14, .3); }
@@ -139,7 +140,7 @@ body.pwa-install-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .welcome-dialog[open], .welcome-sparkle { animation: none; } .welcome-action { transition: none; } }
 
 /* Profile menu drawer — maroon/gold brand (reference style, brand colours constant) */
-#site-drawer { display: flex; flex-direction: column; width: min(330px, 88vw); padding: 1.6rem 1.35rem calc(1.35rem + env(safe-area-inset-bottom)); border-radius: 0 26px 26px 0; background: linear-gradient(165deg, #8A0A24 0%, var(--primary-maroon, #6B0518) 42%, var(--deep-maroon, #4A000E) 100%); color: #FFF; box-shadow: 14px 0 38px rgba(74, 0, 14, .35); overflow-y: auto; }
+#site-drawer { display: flex; flex-direction: column; height: 100dvh; max-height: 100dvh; box-sizing: border-box; width: min(330px, 88vw); padding: 1.6rem 1.35rem calc(1.35rem + env(safe-area-inset-bottom)); border-radius: 0 26px 26px 0; background: linear-gradient(165deg, #8A0A24 0%, var(--primary-maroon, #6B0518) 42%, var(--deep-maroon, #4A000E) 100%); color: #FFF; box-shadow: 14px 0 38px rgba(74, 0, 14, .35); overflow-y: auto; }
 #site-drawer .drawer-heading { margin-bottom: 1.1rem; }
 #site-drawer .drawer-heading h2 { color: #F3D27A; font-size: .78rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 #site-drawer .drawer-close { color: #FFF; background: rgba(255,255,255,.12); border-radius: 50%; }
