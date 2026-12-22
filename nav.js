@@ -186,3 +186,78 @@ document.querySelectorAll('[data-page]').forEach((link) => {
     link.classList.toggle('active', isActive);
     if (isActive) link.setAttribute('aria-current', 'page');
 });
+
+// Profile menu drawer header + auth button (maroon/gold profile style)
+(function initDrawerProfile() {
+    if (!drawer || drawer.querySelector('.drawer-profile')) return;
+    const profile = document.createElement('div');
+    profile.className = 'drawer-profile';
+    profile.innerHTML = `
+        <span class="drawer-profile-avatar drawer-profile-initial" data-drawer-initial aria-hidden="true">?</span>
+        <img class="drawer-profile-avatar" data-drawer-photo alt="" hidden>
+        <div>
+            <div class="drawer-profile-name" data-drawer-name>Welcome, Student</div>
+            <div class="drawer-profile-meta" data-drawer-meta>Sign in to track your progress</div>
+        </div>`;
+    const links = drawer.querySelector('.drawer-links');
+    drawer.insertBefore(profile, links);
+
+    const authWrap = document.createElement('div');
+    authWrap.className = 'drawer-auth';
+    authWrap.innerHTML = `<a class="drawer-auth-btn" data-drawer-auth href="profile.html"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i><span>Sign in</span></a>`;
+    drawer.appendChild(authWrap);
+
+    const nameEl = profile.querySelector('[data-drawer-name]');
+    const metaEl = profile.querySelector('[data-drawer-meta]');
+    const photoEl = profile.querySelector('[data-drawer-photo]');
+    const initialEl = profile.querySelector('[data-drawer-initial]');
+    const authBtn = authWrap.querySelector('[data-drawer-auth]');
+
+    function showGuest() {
+        nameEl.textContent = 'Welcome, Student';
+        metaEl.textContent = 'Sign in to track your progress';
+        photoEl.hidden = true;
+        initialEl.hidden = false;
+        initialEl.textContent = '?';
+        authBtn.href = 'profile.html';
+        authBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i><span>Sign in</span>';
+        authBtn.onclick = null;
+    }
+
+    function showUser(user, signOutFn, auth) {
+        const name = user.displayName || 'Student';
+        nameEl.textContent = name;
+        const last = user.metadata && user.metadata.lastSignInTime ? new Date(user.metadata.lastSignInTime) : null;
+        metaEl.textContent = last && !Number.isNaN(last.getTime())
+            ? 'Last login ' + last.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+            : (user.email || 'Signed in');
+        if (user.photoURL) {
+            photoEl.src = user.photoURL;
+            photoEl.hidden = false;
+            initialEl.hidden = true;
+        } else {
+            photoEl.hidden = true;
+            initialEl.hidden = false;
+            initialEl.textContent = name.trim().charAt(0).toUpperCase() || 'S';
+        }
+        authBtn.removeAttribute('href');
+        authBtn.innerHTML = '<i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i><span>Logout</span>';
+        authBtn.onclick = async (event) => {
+            event.preventDefault();
+            try { await signOutFn(auth); } catch (error) { console.error('Sign out failed.', error); }
+        };
+    }
+
+    Promise.all([
+        import('./js/firebase-client.js'),
+        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js')
+    ]).then(([{ auth }, { onAuthStateChanged, signOut }]) => {
+        onAuthStateChanged(auth, (user) => {
+            if (user) showUser(user, signOut, auth);
+            else showGuest();
+        });
+    }).catch((error) => {
+        console.warn('Drawer profile sign-in state unavailable.', error);
+        showGuest();
+    });
+})();
