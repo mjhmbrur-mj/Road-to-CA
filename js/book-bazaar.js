@@ -109,6 +109,88 @@ function renderChatHeader(chat) {
     setAvatar($('chat-avatar'), other.name, other.photo);
 }
 
+
+/* ---------- seller profile (Facebook-style post header) ---------- */
+function timeAgo(listing) {
+    const t = listing.createdAt?.toDate ? listing.createdAt.toDate().getTime() : 0;
+    if (!t) return '';
+    const mins = Math.max(1, Math.round((Date.now() - t) / 60000));
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.round(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    const days = Math.round(hrs / 24);
+    if (days < 30) return `${days}d ago`;
+    return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function ratingText(sellerUid) {
+    const r = ratingsBySeller[sellerUid];
+    return r && r.count ? `★ ${r.avg.toFixed(1)} (${r.count})` : 'No rating yet';
+}
+function sellerWho(listing, metaText) {
+    const who = el('span', 'who');
+    who.append(el('span', 'seller-name', cleanName(listing.sellerName)));
+    const meta = el('span', 'seller-meta');
+    const rate = el('span', 'rate', ratingText(listing.sellerUid));
+    meta.append(document.createTextNode(metaText ? `${metaText} · ` : ''), rate);
+    who.append(meta);
+    return who;
+}
+function sellerHeader(listing) {
+    const head = el('button', 'seller-head');
+    head.type = 'button';
+    head.setAttribute('aria-label', `View seller profile of ${cleanName(listing.sellerName)}`);
+    const meta = [timeAgo(listing), listing.district].filter(Boolean).join(' · ');
+    head.append(avatarEl(listing.sellerName, listing.sellerPhoto),
+        sellerWho(listing, meta), el('span', 'chev', '›'));
+    head.addEventListener('click', () => openSellerProfile(listing));
+    return head;
+}
+function sellerPosts(sellerUid) {
+    const seen = new Set(); const posts = [];
+    [...approvedListings, ...soldListings, ...myListings].forEach((l) => {
+        if (l.sellerUid !== sellerUid || seen.has(l.id)) return;
+        if (!['approved', 'sold'].includes(l.status) && !(currentUser && currentUser.uid === sellerUid)) return;
+        seen.add(l.id); posts.push(l);
+    });
+    return posts.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+}
+function openSellerProfile(listing) {
+    const name = cleanName(listing.sellerName);
+    const posts = sellerPosts(listing.sellerUid);
+    const live = posts.filter((l) => l.status === 'approved');
+    const soldCount = posts.filter((l) => l.status === 'sold').length;
+    const r = ratingsBySeller[listing.sellerUid];
+    const body = $('seller-body');
+    const hero = el('div', 'profile-hero');
+    const av = avatarEl(name, listing.sellerPhoto); av.classList.add('large');
+    hero.append(av, el('h3', '', name),
+        el('p', 'meta', r && r.count
+            ? `★ ${r.avg.toFixed(1)} average · ${r.count} buyer rating${r.count === 1 ? '' : 's'}`
+            : 'No buyer rating yet'));
+    const stats = el('div', 'profile-stats');
+    stats.append(el('span', '', `${live.length} book${live.length === 1 ? '' : 's'} for sale`),
+        el('span', '', `${soldCount} sold`));
+    if (listing.district) stats.append(el('span', '', `📍 ${listing.district}`));
+    hero.append(stats);
+    body.replaceChildren(hero, el('h3', '', 'Posts by this seller'));
+    if (!posts.length) body.append(el('p', 'meta', 'No posts to show right now.'));
+    posts.forEach((post) => {
+        const row = el('button', 'profile-post'); row.type = 'button';
+        if (post.photoData) {
+            const img = el('img'); img.src = post.photoData; img.alt = ''; img.loading = 'lazy';
+            row.append(img);
+        }
+        const who = el('span', 'who');
+        who.append(el('span', 't', post.title || 'Untitled book'),
+            el('span', 'meta', `BDT ${Number(post.price || 0).toLocaleString('en-IN')} · ${post.status === 'sold' ? 'Sold' : post.status === 'approved' ? 'For sale' : post.status} · ${timeAgo(post)}`));
+        row.append(who, el('span', 'chev', '›'));
+        row.addEventListener('click', () => { $('seller-overlay').hidden = true; openDetails(post); });
+        body.append(row);
+    });
+    body.append(el('p', 'meta', 'To message this seller, open a book post above and tap Message. Chat stays inside Road To CA.'));
+    $('seller-overlay').hidden = false;
+}
+
 /* ---------- tabs ---------- */
 function showTab(which) {
     const buy = which === 'buy';
@@ -216,7 +298,7 @@ function bookCard(listing, mode) {
         noPhoto.append(icon); wrap.append(noPhoto);
     }
     if (listing.videoUrl) wrap.append(el('span', 'video-badge', '▶ Video'));
-    card.append(wrap);
+    card.append(sellerHeader(listing), wrap);
 
     const body = el('div', 'body');
     const price = el('p', 'price', `BDT ${Number(listing.price || 0).toLocaleString('en-IN')}`);
@@ -224,7 +306,7 @@ function bookCard(listing, mode) {
     body.append(price, el('h3', '', listing.title || 'Untitled book'));
     const photos = listing.imageCount ? ` · ${listing.imageCount} photos` : '';
     body.append(el('p', 'meta',
-        `${listing.district || ''} · ${listing.condition || ''} · ${starsText(ratingsBySeller[listing.sellerUid])}${photos}`));
+        `${listing.subject || ''} · ${listing.condition || ''}${photos}`));
     if (mode === 'mine') {
         const label = { pending: 'Waiting for approval', approved: 'Live', rejected: 'Not approved', sold: 'Sold' }[listing.status] || listing.status;
         const tags = el('div', 'tags');
@@ -324,7 +406,12 @@ async function openDetails(listing) {
     const price = el('p', 'price', `BDT ${Number(listing.price || 0).toLocaleString('en-IN')}${listing.negotiable ? ' (negotiable)' : ''}`);
     body.append(price);
     body.append(el('p', 'meta', [listing.subject, listing.author, listing.edition, listing.condition, listing.district].filter(Boolean).join(' · ')));
-    body.append(el('p', 'meta', `Seller: ${listing.sellerName || 'CA student'} · ${starsText(ratingsBySeller[listing.sellerUid])}`));
+    const sellerCard = el('button', 'seller-card'); sellerCard.type = 'button';
+    sellerCard.setAttribute('aria-label', `View seller profile of ${cleanName(listing.sellerName)}`);
+    sellerCard.append(avatarEl(listing.sellerName, listing.sellerPhoto),
+        sellerWho(listing, listing.district || ''), el('span', 'chev', 'View profile ›'));
+    sellerCard.addEventListener('click', () => openSellerProfile(listing));
+    body.append(sellerCard);
     if (listing.description) body.append(el('p', '', listing.description));
     const actionsHost = el('div'); actionsHost.id = 'details-actions';
     body.append(actionsHost);
@@ -882,6 +969,8 @@ $('sell-form').addEventListener('submit', submitListing);
 $('sell-scroll').addEventListener('click', () => { showTab('sell'); $('sell').scrollIntoView({ behavior: 'smooth' }); });
 $('sell-sign-in').addEventListener('click', signIn);
 $('details-close').addEventListener('click', () => { $('details-overlay').hidden = true; });
+$('seller-close').addEventListener('click', () => { $('seller-overlay').hidden = true; });
+$('seller-overlay').addEventListener('click', (e) => { if (e.target === $('seller-overlay')) $('seller-overlay').hidden = true; });
 $('details-overlay').addEventListener('click', (e) => { if (e.target === $('details-overlay')) $('details-overlay').hidden = true; });
 $('chat-close').addEventListener('click', () => {
     $('chat-overlay').hidden = true;
