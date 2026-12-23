@@ -163,6 +163,7 @@ function setDrawerOpen(isOpen) {
     drawer.setAttribute('aria-hidden', String(!isOpen));
     drawerToggle.setAttribute('aria-expanded', String(isOpen));
     drawerToggle.setAttribute('aria-label', isOpen ? 'Close menu' : 'Open menu');
+    if (bottomNav) bottomNav.classList.toggle('is-hidden', isOpen);
 }
 
 drawerToggle.addEventListener('click', () => setDrawerOpen(!drawer.classList.contains('is-open')));
@@ -187,10 +188,17 @@ document.querySelectorAll('[data-page]').forEach((link) => {
     if (isActive) link.setAttribute('aria-current', 'page');
 });
 
+
+// One profile entry only: remove any legacy header/floating profile icon
+// (profile access is the drawer avatar/name and the mobile bottom bar).
+document.querySelectorAll('header .profile-link, header .auth-buttons a[href="profile.html"], .floating-profile, .home-profile-link').forEach((el) => el.remove());
+
 // Profile menu drawer header + auth button (maroon/gold profile style)
 (function initDrawerProfile() {
     if (!drawer || drawer.querySelector('.drawer-profile')) return;
-    const profile = document.createElement('div');
+    const profile = document.createElement('a');
+    profile.href = 'profile.html';
+    profile.setAttribute('aria-label', 'Open your profile');
     profile.className = 'drawer-profile';
     profile.innerHTML = `
         <span class="drawer-profile-avatar drawer-profile-initial" data-drawer-initial aria-hidden="true"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
