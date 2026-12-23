@@ -353,9 +353,20 @@ function bookRow(listing) {
         listing.subject, listing.condition, listing.district,
         `BDT ${Number(listing.price || 0).toLocaleString('en-IN')}${listing.negotiable ? ' (negotiable)' : ''}`,
         `Seller: ${listing.sellerName || 'Student'}`,
+        listing.imageCount ? `${listing.imageCount} photos` : '1 photo (old post)',
+        listing.videoUrl ? 'Video ✓' : 'No video (old post)',
+        `${listing.commentCount || 0} comments · ${listing.reactionCount || 0} reactions`,
         dateLabel(listing.createdAt)
     ].filter(Boolean).join(' · ');
     main.append(title, el('div', 'meta', meta));
+    if (listing.description) main.append(el('div', 'meta', listing.description));
+    if (listing.videoUrl) {
+        const v = el('a', 'meta', '▶ Check seller verification video');
+        v.href = listing.videoUrl; v.target = '_blank'; v.rel = 'noopener';
+        main.append(v);
+    } else if (listing.status === 'pending') {
+        main.append(el('div', 'meta', '⚠ No verification video on this post.'));
+    }
     row.append(main);
 
     const actions = el('div', 'actions');
@@ -408,6 +419,7 @@ async function removeListing(listing, button) {
         const batch = writeBatch(db);
         batch.delete(doc(db, 'bookListings', listing.id));
         batch.delete(doc(db, 'bookContacts', listing.id));
+        for (let i = 0; i < 6; i += 1) batch.delete(doc(db, 'bookListings', listing.id, 'images', String(i)));
         await batch.commit();
         bookListings = bookListings.filter((l) => l.id !== listing.id);
         renderBooks();
@@ -445,7 +457,7 @@ function renderBooks() {
                 const item = el('div', 'item');
                 const main = el('div');
                 main.append(
-                    el('div', '', `${titleOf(r.listingId)} — ${r.reason || ''}`),
+                    el('div', '', `[${r.type || 'post'}] ${titleOf(r.listingId)} — ${r.reason || ''}`),
                     el('div', 'meta', `${r.status || 'new'} · ${dateLabel(r.createdAt)}`)
                 );
                 item.append(main);

@@ -240,7 +240,17 @@ service cloud.firestore {
         && data.negotiable is bool
         && data.district is string && data.district.size() > 0 && data.district.size() <= 60
         && data.photoData is string && data.photoData.size() <= 180000
-        && data.sellerName is string && data.sellerName.size() <= 120;
+        && data.sellerName is string && data.sellerName.size() <= 120
+        && data.get('description', '') is string
+        && data.get('description', '').size() <= 600
+        && data.get('videoUrl', '') is string
+        && data.get('videoUrl', '').size() <= 300
+        && (data.get('videoUrl', '') == ''
+          || data.videoUrl.matches('https://(www\\.)?(youtube\\.com|youtu\\.be|drive\\.google\\.com)/.*'))
+        && data.get('imageCount', 1) is int
+        && data.get('imageCount', 1) >= 1 && data.get('imageCount', 1) <= 6
+        && data.get('commentCount', 0) is int && data.get('commentCount', 0) >= 0
+        && data.get('reactionCount', 0) is int && data.get('reactionCount', 0) >= 0;
     }
 
     match /bookListings/{listingId} {
@@ -250,23 +260,41 @@ service cloud.firestore {
         || isInboxOwner()
         || (request.auth != null && resource.data.sellerUid == request.auth.uid);
 
+      // New posts: 3-6 photos, compulsory verification video, and the
+      // 3-posts-per-calendar-month limit. The counter document
+      // bookPostCounts/{uid}_{year}-{month} must be incremented in the
+      // same batch; getAfter() proves the increment happened atomically.
       allow create: if isActiveStudent()
         && request.resource.data.keys().hasOnly([
           'title', 'subject', 'author', 'edition', 'condition', 'price',
-          'negotiable', 'district', 'photoData', 'sellerUid', 'sellerName',
-          'status', 'featured', 'createdAt', 'updatedAt'
+          'negotiable', 'district', 'description', 'photoData', 'imageCount',
+          'videoUrl', 'commentCount', 'reactionCount', 'postYear', 'postMonth',
+          'sellerUid', 'sellerName', 'status', 'featured', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
           'title', 'subject', 'author', 'edition', 'condition', 'price',
-          'negotiable', 'district', 'photoData', 'sellerUid', 'sellerName',
-          'status', 'featured', 'createdAt', 'updatedAt'
+          'negotiable', 'district', 'description', 'photoData', 'imageCount',
+          'videoUrl', 'commentCount', 'reactionCount', 'postYear', 'postMonth',
+          'sellerUid', 'sellerName', 'status', 'featured', 'createdAt', 'updatedAt'
         ])
         && validListingFields(request.resource.data)
+        && request.resource.data.imageCount >= 3
+        && request.resource.data.videoUrl.size() > 0
+        && request.resource.data.commentCount == 0
+        && request.resource.data.reactionCount == 0
+        && request.resource.data.postYear == request.time.year()
+        && request.resource.data.postMonth == request.time.month()
         && request.resource.data.sellerUid == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.featured == false
         && request.resource.data.createdAt == request.time
-        && request.resource.data.updatedAt == request.time;
+        && request.resource.data.updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/bookPostCounts/$(request.auth.uid + '_' + string(request.time.year()) + '-' + string(request.time.month()))).data.count <= 3
+        && getAfter(/databases/$(database)/documents/bookPostCounts/$(request.auth.uid + '_' + string(request.time.year()) + '-' + string(request.time.month()))).data.uid == request.auth.uid
+        && (!exists(/databases/$(database)/documents/bookPostCounts/$(request.auth.uid + '_' + string(request.time.year()) + '-' + string(request.time.month())))
+          ? getAfter(/databases/$(database)/documents/bookPostCounts/$(request.auth.uid + '_' + string(request.time.year()) + '-' + string(request.time.month()))).data.count == 1
+          : getAfter(/databases/$(database)/documents/bookPostCounts/$(request.auth.uid + '_' + string(request.time.year()) + '-' + string(request.time.month()))).data.count
+            == get(/databases/$(database)/documents/bookPostCounts/$(request.auth.uid + '_' + string(request.time.year()) + '-' + string(request.time.month()))).data.count + 1);
 
       // Seller edits own listing (price/details, or approved -> sold).
       // A seller can never approve, reject or feature their own listing.
@@ -277,19 +305,42 @@ service cloud.firestore {
         && request.resource.data.featured == resource.data.featured
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'title', 'author', 'edition', 'condition', 'price', 'negotiable',
-          'district', 'photoData', 'status', 'updatedAt'
+          'district', 'description', 'photoData', 'imageCount', 'videoUrl',
+          'status', 'updatedAt'
         ])
         && validListingFields(request.resource.data)
         && request.resource.data.updatedAt == request.time
         && (request.resource.data.status == resource.data.status
           || (resource.data.status == 'approved'
-            && request.resource.data.status == 'sold'));
+            && request.resource.data.status == 'sold')
+          || (resource.data.status == 'approved'
+            && request.resource.data.status == 'pending'))
+        // Changing photos/video after approval sends the post back to
+        // pending so the owner re-checks them.
+        && (!request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['photoData', 'imageCount', 'videoUrl'])
+          || resource.data.status != 'approved'
+          || request.resource.data.status == 'pending');
+
+      // Comment/reaction counters only, one step at a time.
+      allow update: if isActiveStudent()
+        && resource.data.status == 'approved'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['commentCount', 'reactionCount'])
+        && request.resource.data.get('commentCount', 0) is int
+        && request.resource.data.get('reactionCount', 0) is int
+        && request.resource.data.get('commentCount', 0) >= 0
+        && request.resource.data.get('reactionCount', 0) >= 0
+        && (request.resource.data.get('commentCount', 0)
+              - resource.data.get('commentCount', 0)) in [-1, 0, 1]
+        && (request.resource.data.get('reactionCount', 0)
+              - resource.data.get('reactionCount', 0)) in [-1, 0, 1];
 
       // Owner approves, rejects or takes down listings; owner may also
       // set the featured flag in a later phase.
       allow update: if isInboxOwner()
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'featured', 'updatedAt'])
+          .hasOnly(['status', 'featured', 'updatedAt', 'commentCount', 'reactionCount'])
         && request.resource.data.status in ['pending', 'approved', 'rejected', 'sold']
         && request.resource.data.featured is bool
         && request.resource.data.updatedAt == request.time;
@@ -361,11 +412,17 @@ service cloud.firestore {
     match /bookReports/{reportId} {
       allow create: if isActiveStudent()
         && request.resource.data.keys().hasOnly([
-          'listingId', 'reporterUid', 'reason', 'status', 'createdAt'
+          'listingId', 'type', 'commentId', 'chatId',
+          'reporterUid', 'reason', 'status', 'createdAt'
         ])
         && request.resource.data.keys().hasAll([
           'listingId', 'reporterUid', 'reason', 'status', 'createdAt'
         ])
+        && request.resource.data.get('type', 'post') in ['post', 'comment', 'chat']
+        && request.resource.data.get('commentId', '') is string
+        && request.resource.data.get('commentId', '').size() <= 128
+        && request.resource.data.get('chatId', '') is string
+        && request.resource.data.get('chatId', '').size() <= 256
         && request.resource.data.listingId is string
         && request.resource.data.listingId.size() > 0
         && request.resource.data.listingId.size() <= 128
@@ -382,6 +439,163 @@ service cloud.firestore {
         && request.resource.data.status in ['new', 'reviewed'];
       allow delete: if isInboxOwner();
     }
+
+
+    // Monthly post counter: one doc per user per calendar month (UTC).
+    // Only ever incremented by 1, maximum 3 (see listing create rule).
+    match /bookPostCounts/{counterId} {
+      allow get: if isInboxOwner()
+        || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow list: if isInboxOwner();
+      allow create: if isActiveStudent()
+        && counterId == request.auth.uid + '_' + string(request.time.year())
+          + '-' + string(request.time.month())
+        && request.resource.data.keys().hasOnly(['uid', 'year', 'month', 'count', 'updatedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.year == request.time.year()
+        && request.resource.data.month == request.time.month()
+        && request.resource.data.count == 1
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isActiveStudent()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.year == resource.data.year
+        && request.resource.data.month == resource.data.month
+        && request.resource.data.year == request.time.year()
+        && request.resource.data.month == request.time.month()
+        && request.resource.data.count == resource.data.count + 1
+        && request.resource.data.count <= 3
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['count', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isInboxOwner();
+    }
+
+    // Extra listing photos (cover thumbnail stays on the listing doc).
+    match /bookListings/{listingId}/images/{imageId} {
+      allow get, list: if isInboxOwner()
+        || get(/databases/$(database)/documents/bookListings/$(listingId))
+            .data.status in ['approved', 'sold']
+        || (request.auth != null
+          && get(/databases/$(database)/documents/bookListings/$(listingId))
+              .data.sellerUid == request.auth.uid);
+      allow create: if isActiveStudent()
+        && request.resource.data.keys().hasOnly(['dataUrl', 'order'])
+        && request.resource.data.dataUrl is string
+        && request.resource.data.dataUrl.size() <= 180000
+        && request.resource.data.order is int
+        && request.resource.data.order >= 0 && request.resource.data.order <= 5
+        && getAfter(/databases/$(database)/documents/bookListings/$(listingId))
+            .data.sellerUid == request.auth.uid;
+      allow update: if isActiveStudent()
+        && get(/databases/$(database)/documents/bookListings/$(listingId))
+            .data.sellerUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['dataUrl', 'order'])
+        && request.resource.data.dataUrl is string
+        && request.resource.data.dataUrl.size() <= 180000;
+      allow delete: if isInboxOwner()
+        || (isActiveStudent()
+          && get(/databases/$(database)/documents/bookListings/$(listingId))
+              .data.sellerUid == request.auth.uid);
+    }
+
+    // Public comments on approved posts.
+    match /bookListings/{listingId}/comments/{commentId} {
+      allow get, list: if isInboxOwner()
+        || get(/databases/$(database)/documents/bookListings/$(listingId))
+            .data.status in ['approved', 'sold']
+        || (request.auth != null
+          && get(/databases/$(database)/documents/bookListings/$(listingId))
+              .data.sellerUid == request.auth.uid);
+      allow create: if isActiveStudent()
+        && get(/databases/$(database)/documents/bookListings/$(listingId))
+            .data.status == 'approved'
+        && request.resource.data.keys().hasOnly([
+          'authorUid', 'authorName', 'text', 'parentId', 'createdAt'])
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.authorName is string
+        && request.resource.data.authorName.size() <= 120
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 500
+        && (request.resource.data.parentId == null
+          || request.resource.data.parentId is string)
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isInboxOwner()
+        || (isActiveStudent() && resource.data.authorUid == request.auth.uid)
+        || (isActiveStudent()
+          && get(/databases/$(database)/documents/bookListings/$(listingId))
+              .data.sellerUid == request.auth.uid);
+    }
+
+    // One reaction per user per post (doc id = uid), changeable/removable.
+    match /bookListings/{listingId}/reactions/{uid} {
+      allow get, list: if isInboxOwner()
+        || get(/databases/$(database)/documents/bookListings/$(listingId))
+            .data.status in ['approved', 'sold']
+        || (request.auth != null && uid == request.auth.uid);
+      allow create, update: if isActiveStudent()
+        && uid == request.auth.uid
+        && get(/databases/$(database)/documents/bookListings/$(listingId))
+            .data.status == 'approved'
+        && request.resource.data.keys().hasOnly(['type', 'createdAt'])
+        && request.resource.data.type in ['like', 'love', 'care', 'wow', 'sad']
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isInboxOwner()
+        || (isActiveStudent() && uid == request.auth.uid);
+    }
+
+    // Private buyer-seller chat inside the site.
+    match /bookChats/{chatId} {
+      allow get, list: if isInboxOwner()
+        || (request.auth != null
+          && request.auth.uid in resource.data.participants
+          && !isBlockedUser(request.auth.uid));
+      allow create: if isActiveStudent()
+        && chatId == request.resource.data.listingId + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'listingId', 'buyerUid', 'sellerUid', 'participants', 'buyerName',
+          'sellerName', 'listingTitle', 'lastMessage', 'lastSenderUid',
+          'createdAt', 'lastMessageAt'])
+        && request.resource.data.buyerUid == request.auth.uid
+        && request.resource.data.sellerUid != request.auth.uid
+        && request.resource.data.participants == [
+          request.resource.data.buyerUid, request.resource.data.sellerUid]
+        && get(/databases/$(database)/documents/bookListings/$(request.resource.data.listingId))
+            .data.status == 'approved'
+        && get(/databases/$(database)/documents/bookListings/$(request.resource.data.listingId))
+            .data.sellerUid == request.resource.data.sellerUid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.lastMessageAt == request.time;
+      allow update: if request.auth != null
+        && request.auth.uid in resource.data.participants
+        && !isBlockedUser(request.auth.uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['lastMessage', 'lastSenderUid', 'lastMessageAt'])
+        && request.resource.data.lastSenderUid == request.auth.uid
+        && request.resource.data.lastMessage is string
+        && request.resource.data.lastMessage.size() <= 140
+        && request.resource.data.lastMessageAt == request.time;
+      allow delete: if isInboxOwner();
+
+      match /messages/{messageId} {
+        allow get, list: if isInboxOwner()
+          || (request.auth != null
+            && request.auth.uid in get(/databases/$(database)/documents/bookChats/$(chatId)).data.participants
+            && !isBlockedUser(request.auth.uid));
+        allow create: if isActiveStudent()
+          && request.auth.uid in get(/databases/$(database)/documents/bookChats/$(chatId)).data.participants
+          && request.resource.data.keys().hasOnly(['senderUid', 'text', 'createdAt'])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if isInboxOwner();
+      }
+    }
+
 
   }
 }

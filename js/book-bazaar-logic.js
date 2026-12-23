@@ -100,3 +100,55 @@ export function normaliseWhatsApp(raw) {
     if (/^8801[3-9]\d{8}$/.test(digits)) return digits;
     return '';
 }
+
+/* ---- Lite upgrade: video, images, chat, comments, reactions, monthly limit ---- */
+export const MAX_POSTS_PER_MONTH = 3;
+export const REACTIONS = ['like', 'love', 'care', 'wow', 'sad'];
+export const REACTION_LABELS = { like: '👍 Like', love: '❤️ Love', care: '🥰 Care', wow: '😮 Wow', sad: '😢 Sad' };
+
+export function parseVideoLink(url) {
+    if (!url || typeof url !== 'string') return null;
+    const u = url.trim();
+    let m = u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    if (m) return { provider: 'youtube', id: m[1], embedUrl: 'https://www.youtube-nocookie.com/embed/' + m[1] };
+    m = u.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})/);
+    if (m) return { provider: 'drive', id: m[1], embedUrl: 'https://drive.google.com/file/d/' + m[1] + '/preview' };
+    return null;
+}
+
+export function validateImages(count) {
+    if (!count || count < 3) return { ok: false, error: 'Add at least 3 photos: cover, edition page and inside pages.' };
+    if (count > 6) return { ok: false, error: 'Maximum 6 photos.' };
+    return { ok: true, count };
+}
+
+// Calendar-month post limit. Counter doc id: {uid}_{year}-{month}
+export function monthParts(date = new Date()) {
+    return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
+}
+export function postCounterId(uid, date = new Date()) {
+    const { year, month } = monthParts(date);
+    return `${uid}_${year}-${month}`;
+}
+export function canPostThisMonth(count) {
+    return (Number(count) || 0) < MAX_POSTS_PER_MONTH;
+}
+export function postsLeftThisMonth(count) {
+    return Math.max(0, MAX_POSTS_PER_MONTH - (Number(count) || 0));
+}
+
+export function validMessage(text) {
+    const t = (text || '').trim();
+    return t.length > 0 && t.length <= 1000;
+}
+export function validComment(text) {
+    const t = (text || '').trim();
+    return t.length > 0 && t.length <= 500;
+}
+export function nextReaction(current, tapped) {
+    if (!REACTIONS.includes(tapped)) return current || null;
+    return current === tapped ? null : tapped;
+}
+export function chatIdFor(listingId, buyerUid) {
+    return `${listingId}_${buyerUid}`;
+}

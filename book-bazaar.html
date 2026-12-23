@@ -87,6 +87,36 @@
         footer a{color:#F3D27A}
         @media(max-width:900px){.filters{grid-template-columns:1fr 1fr}.filters .search-field{grid-column:1/-1}}
         @media(max-width:640px){.form-grid{grid-template-columns:1fr}.nav-container{padding:.7rem 1rem}.site-logo{width:130px;height:44px}}
+
+        .main-tabs{display:flex;background:#fff;border:1px solid var(--border-color);border-radius:12px;overflow:hidden;margin-bottom:1rem}
+        .main-tabs button{flex:1;padding:.85rem;font:800 1rem 'Montserrat',sans-serif;background:#fff;border:0;color:var(--text-muted);cursor:pointer;border-bottom:3px solid transparent}
+        .main-tabs button.active{color:var(--primary-maroon);border-bottom-color:var(--gold);background:var(--cream)}
+        .post-actions{display:flex;border-top:1px solid var(--border-color);margin-top:.6rem}
+        .post-actions button{flex:1;background:none;border:0;padding:.6rem .2rem;font:700 .82rem 'Inter',sans-serif;color:var(--deep-maroon);cursor:pointer}
+        .post-actions button.reacted{color:var(--primary-maroon)}
+        .video-badge{position:absolute;right:.6rem;bottom:.6rem;background:rgba(0,0,0,.75);color:#fff;border-radius:999px;padding:.2rem .6rem;font-size:.75rem;font-weight:700}
+        .photo-wrap{position:relative}
+        .overlay{position:fixed;inset:0;background:rgba(30,0,6,.55);z-index:2000;display:flex;align-items:flex-end;justify-content:center}
+        .sheet{background:#fff;width:min(680px,100%);max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:1.1rem}
+        @media(min-width:700px){.overlay{align-items:center}.sheet{border-radius:16px}}
+        .sheet-head{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+        .sheet-head h2{font:800 1.15rem 'Montserrat',sans-serif;color:var(--deep-maroon)}
+        .close-x{background:none;border:0;font-size:1.5rem;cursor:pointer;color:var(--deep-maroon)}
+        .gallery{display:flex;gap:.5rem;overflow-x:auto;padding:.6rem 0}
+        .gallery img{width:78%;max-width:420px;height:240px;object-fit:cover;border-radius:12px;flex:0 0 auto;background:var(--pill-bg)}
+        .video-box{aspect-ratio:16/9;background:#000;border-radius:12px;display:grid;place-items:center;margin:.6rem 0}
+        .video-box iframe{width:100%;height:100%;border:0;border-radius:12px}
+        .comment{border-top:1px solid var(--border-color);padding:.55rem 0;font-size:.9rem}
+        .comment .meta button{background:none;border:0;color:var(--primary-maroon);font-weight:700;cursor:pointer;padding:0 .4rem 0 0}
+        .chat-msgs{display:flex;flex-direction:column;gap:.45rem;padding:.8rem 0;min-height:220px}
+        .msg{max-width:82%;padding:.5rem .75rem;border-radius:14px;background:var(--cream);align-self:flex-start;overflow-wrap:anywhere}
+        .msg.me{background:var(--primary-maroon);color:#fff;align-self:flex-end}
+        .composer{display:flex;gap:.5rem}.composer input{flex:1;min-height:2.7rem;padding:.6rem .75rem;border:1px solid var(--border-color);border-radius:9px}
+        .chat-row{display:flex;justify-content:space-between;gap:1rem;width:100%;text-align:left;background:#fff;border:1px solid var(--border-color);border-radius:12px;padding:.8rem 1rem;margin-bottom:.6rem;cursor:pointer;font:500 .92rem 'Inter',sans-serif}
+        .unread{background:var(--gold);color:var(--deep-maroon);border-radius:999px;padding:.05rem .5rem;font-size:.72rem;font-weight:800}
+        .photo-previews{display:flex;gap:.45rem;flex-wrap:wrap}.photo-previews img{width:72px;height:72px;object-fit:cover;border-radius:9px;border:1px solid var(--border-color)}
+        .reaction-picker{display:flex;gap:.3rem;padding:.4rem 0}.reaction-picker button{background:var(--cream);border:1px solid var(--border-color);border-radius:999px;padding:.3rem .6rem;cursor:pointer;font-size:.85rem}
+        .load-more{display:block;margin:1.2rem auto}
         @media(max-width:768px){.bottom-nav{display:flex}body{padding-bottom:4.6rem}}
     </style>
 </head>
@@ -133,7 +163,7 @@
                 <button class="btn gold" id="sell-scroll" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i> Sell a Book</button>
                 <button class="btn light" id="auth-button" type="button"><i class="fa-brands fa-google" aria-hidden="true"></i> <span id="auth-label">Sign in with Google</span></button>
             </div>
-            <p class="meta" id="auth-note" style="color:#F3D27A;margin-top:.7rem">Sign in to sell a book, contact sellers and rate sellers. Browsing is open to everyone.</p>
+            <p class="meta" id="auth-note" style="color:#F3D27A;margin-top:.7rem">Sign in to sell a book, message sellers and rate sellers. Browsing is open to everyone.</p>
         </div>
     </section>
 
@@ -145,6 +175,12 @@
             <p><strong>Stay safe:</strong> meet the other student in a public place, check the book before paying, and never pay in advance to someone you do not know. Road to CA only connects students — payment and delivery are between you two.</p>
         </div>
 
+        <div class="main-tabs" role="tablist" aria-label="Buy or Sell">
+            <button type="button" id="tab-buy" class="active" role="tab" aria-selected="true">BUY</button>
+            <button type="button" id="tab-sell" role="tab" aria-selected="false">SELL</button>
+        </div>
+
+        <section id="panel-buy">
         <form class="filters" id="filters" aria-label="Search and filter books">
             <label class="search-field">Search by book name
                 <input type="search" id="filter-search" placeholder="e.g. Assurance, Taxation, author name…">
@@ -185,6 +221,16 @@
             <span class="count">Bought one of these? Rate the seller to help other students.</span>
         </div>
         <div class="grid" id="sold-grid"></div>
+
+        <button class="btn light load-more" id="load-more" type="button" hidden>Load more books</button>
+        </section>
+
+        <section id="panel-sell" hidden>
+        <div class="section-head" id="my-chats-head" hidden>
+            <h2>My chats</h2>
+            <span class="count">Messages with buyers and sellers</span>
+        </div>
+        <div id="chat-inbox"></div>
 
         <div class="section-head" id="sell">
             <h2>Sell a Book</h2>
@@ -230,18 +276,28 @@
                         <input id="sell-whatsapp" type="tel" required maxlength="20" placeholder="01XXXXXXXXX">
                         <span class="hint">Shown only to signed-in students, never publicly.</span>
                     </div>
-                    <div class="field">
-                        <label for="sell-photo">Book photo</label>
-                        <input id="sell-photo" type="file" accept="image/*">
-                        <span class="hint">Optional. It is compressed automatically to save data.</span>
-                        <img class="photo-preview" id="photo-preview" alt="Your book photo preview" hidden>
+                    <div class="field full">
+                        <label for="sell-description">Description</label>
+                        <textarea id="sell-description" maxlength="600" rows="3" placeholder="e.g. Highlighted in a few chapters, no pages missing."></textarea>
+                    </div>
+                    <div class="field full">
+                        <label for="sell-photo">Book photos (3 to 6) *</label>
+                        <input id="sell-photo" type="file" accept="image/*" multiple>
+                        <span class="hint">Cover, edition page and inside pages. Compressed automatically to save data.</span>
+                        <div class="photo-previews" id="photo-previews"></div>
+                    </div>
+                    <div class="field full">
+                        <label for="sell-video">Short verification video link *</label>
+                        <input id="sell-video" type="url" maxlength="300" placeholder="YouTube Unlisted or Google Drive link">
+                        <span class="hint">Record 15–30 seconds showing cover, edition page and inside pages. Upload to YouTube as <strong>Unlisted</strong> (or Drive, anyone-with-the-link), then paste the link. Buyers watch it to verify your book.</span>
                     </div>
                     <label class="check"><input type="checkbox" id="sell-negotiable"> Price is negotiable</label>
                 </div>
                 <div style="margin-top:1.1rem;display:flex;gap:.7rem;flex-wrap:wrap">
                     <button class="btn" id="sell-submit" type="submit"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Submit listing for approval</button>
                 </div>
-                <p class="meta" style="margin-top:.7rem">Your listing goes to the Road to CA owner for a quick check first. It becomes visible to everyone after approval.</p>
+                <p class="meta" id="post-limit-note" style="margin-top:.7rem"></p>
+                <p class="meta" style="margin-top:.4rem">Your listing goes to the Road to CA owner for a quick check first. It becomes visible to everyone after approval.</p>
             </form>
         </section>
 
@@ -250,7 +306,30 @@
             <span class="count">Mark sold when your book is gone, so buyers are not confused.</span>
         </div>
         <div class="grid" id="my-grid"></div>
+        </section>
     </main>
+
+    <div class="overlay" id="details-overlay" hidden>
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="details-title">
+            <div class="sheet-head"><h2 id="details-title">Book details</h2>
+            <button class="close-x" id="details-close" type="button" aria-label="Close details">&times;</button></div>
+            <div id="details-body"></div>
+        </div>
+    </div>
+
+    <div class="overlay" id="chat-overlay" hidden>
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="chat-title">
+            <div class="sheet-head"><h2 id="chat-title">Message</h2>
+            <button class="close-x" id="chat-close" type="button" aria-label="Close chat">&times;</button></div>
+            <div class="chat-msgs" id="chat-msgs"></div>
+            <form class="composer" id="chat-form">
+                <input id="chat-input" maxlength="1000" placeholder="Write a message…" autocomplete="off">
+                <button class="btn" type="submit">Send</button>
+            </form>
+            <p class="meta" style="margin-top:.5rem">Keep deal talk here. Meet in a public place and check the book before paying.
+            <button type="button" id="chat-report" style="background:none;border:0;color:var(--primary-maroon);font-weight:700;cursor:pointer">Report chat</button></p>
+        </div>
+    </div>
 
     <footer>
         <div class="wrap">
