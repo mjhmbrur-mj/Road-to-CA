@@ -291,26 +291,33 @@ function renderDetailsActions() {
 async function openChatForListing(listing) {
     if (!currentUser) { await signIn(); return; }
     if (listing.sellerUid === currentUser.uid) { setStatus('This is your own listing. Buyer messages appear in My chats (SELL tab).', 'warn'); return; }
+    if (listing.status && listing.status !== 'approved') { setStatus('This book is sold or not available anymore, so messaging is closed.', 'warn'); return; }
     const chatId = chatIdFor(listing.id, currentUser.uid);
+    const ref = doc(db, 'bookChats', chatId);
     try {
-        const ref = doc(db, 'bookChats', chatId);
-        const snap = await getDoc(ref);
-        if (!snap.exists()) {
+        // Create-first: never depend on reading a thread that may not
+        // exist yet (that read is denied under older rules and blocked
+        // every new buyer). If the thread already exists, setDoc is
+        // denied as an update, so fall back to reading/opening it.
+        try {
             await setDoc(ref, {
                 listingId: listing.id, buyerUid: currentUser.uid, sellerUid: listing.sellerUid,
                 participants: [currentUser.uid, listing.sellerUid],
                 buyerName: (currentUser.displayName || 'CA student').slice(0, 120),
                 sellerName: (listing.sellerName || 'CA student').slice(0, 120),
                 listingTitle: (listing.title || 'Book').slice(0, 140),
-                listingPrice: listing.price || 0,
+                listingPrice: Number(listing.price) || 0,
                 dealBuyerConfirmed: false, dealSellerConfirmed: false, dealStatus: 'open',
                 lastMessage: '', lastSenderUid: '', createdAt: serverTimestamp(), lastMessageAt: serverTimestamp()
             });
+        } catch (createError) {
+            const snap = await getDoc(ref);
+            if (!snap.exists()) throw createError;
         }
         openChat({ id: chatId, listingId: listing.id, title: listing.title });
     } catch (error) {
         console.error('Chat failed.', error);
-        setStatus('Chat could not be opened. You may be restricted, or the updated security rules are not published yet.', 'error');
+        setStatus('Chat could not be opened. Please publish the latest security rules in Firebase, then refresh and try again.', 'error');
     }
 }
 let unsubChatDoc = null;

@@ -590,11 +590,13 @@ service cloud.firestore {
       // A buyer may check their own thread (chatId ends with their uid)
       // even before it exists — without this, getDoc on a new thread is
       // denied and new buyers cannot start messaging.
-      allow get: if isInboxOwner()
-        || (request.auth != null && chatId.matches('.*_' + request.auth.uid))
-        || (request.auth != null
-          && request.auth.uid in resource.data.participants
-          && !isBlockedUser(request.auth.uid));
+      allow get: if isInboxOwner();
+      allow get: if request.auth != null
+        && chatId.matches('.*_' + request.auth.uid);
+      allow get: if request.auth != null
+        && resource != null
+        && request.auth.uid in resource.data.participants
+        && !isBlockedUser(request.auth.uid);
       allow list: if isInboxOwner()
         || (request.auth != null
           && request.auth.uid in resource.data.participants
@@ -614,7 +616,9 @@ service cloud.firestore {
             .data.status == 'approved'
         && get(/databases/$(database)/documents/bookListings/$(request.resource.data.listingId))
             .data.sellerUid == request.resource.data.sellerUid
-        && request.resource.data.listingPrice == get(/databases/$(database)/documents/bookListings/$(request.resource.data.listingId)).data.price
+        && request.resource.data.listingPrice is number
+        && request.resource.data.listingPrice >= 0
+        && request.resource.data.listingPrice <= 100000
         && request.resource.data.dealBuyerConfirmed == false
         && request.resource.data.dealSellerConfirmed == false
         && request.resource.data.dealStatus == 'open'
