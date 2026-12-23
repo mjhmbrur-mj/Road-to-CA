@@ -36,8 +36,6 @@
         .btn.danger{background:#fff;color:var(--red);border-color:#E3A6A6}
         .btn.small{min-height:2.4rem;padding:.45rem .8rem;font-size:.82rem}
         .btn:disabled{opacity:.6;cursor:wait}
-        .safety{display:flex;gap:.7rem;background:#FFF4D6;border:1px solid #EAD9A0;color:#5C4700;border-radius:12px;padding:.95rem 1.05rem;margin-bottom:1.2rem;font-size:.9rem}
-        .safety i{margin-top:.2rem}
         .status{margin:0 0 1rem;padding:.85rem 1rem;border-radius:10px;background:var(--green-bg);color:var(--green);font-size:.92rem}
         .status.is-error{background:var(--red-bg);color:var(--red)}
         .status.is-warn{background:#FFF4D6;color:#6D5200}
@@ -143,8 +141,6 @@
         .reaction-picker button:hover,.reaction-picker button:focus{transform:scale(1.45) translateY(-5px)}
         .reaction-picker button::after{content:attr(data-l);position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);background:#2B2B2B;color:#fff;font:700 10px 'Inter',sans-serif;padding:2px 7px;border-radius:8px;opacity:0;pointer-events:none;white-space:nowrap}
         .reaction-picker button:hover::after,.reaction-picker button:focus::after{opacity:1}
-        .rule-note{background:#FFF3D6;border:1px solid #E8C15A;border-radius:12px;padding:.8rem .95rem;font-size:.88rem;line-height:1.55;color:var(--primary-maroon);margin:.7rem 0}
-        .rule-note strong{display:block;margin-bottom:.15rem}
         .blocked-note{background:#FDECEC;border:1.5px solid #E41E3F;border-radius:12px;padding:.8rem .95rem;font-size:.88rem;line-height:1.55;color:#7A0A1E;margin:.7rem 0;animation:blocked-shake .4s ease}
         .blocked-note strong{display:block}
         @keyframes blocked-shake{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
@@ -203,11 +199,6 @@
 
     <main class="wrap">
         <p class="status" id="bazaar-status" role="status" aria-live="polite" hidden></p>
-
-        <div class="safety" role="note">
-            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-            <p><strong>Stay safe:</strong> chat only inside Road To CA — sharing mobile number, Facebook ID, WhatsApp, Telegram, email or links is not allowed and is blocked automatically. Meet in a public place, check the book before paying, and never pay in advance to someone you do not know.</p>
-        </div>
 
         <div class="main-tabs" id="main-tabs" role="tablist" aria-label="Buy or Sell">
             <span class="thumb" aria-hidden="true"></span>
@@ -309,7 +300,6 @@
                     <div class="field full">
                         <label for="sell-description">Description</label>
                         <textarea id="sell-description" maxlength="600" rows="3" placeholder="e.g. Highlighted in a few chapters, no pages missing."></textarea>
-                        <span class="hint">🚫 Do not write mobile number, Facebook ID, WhatsApp, Telegram, email or any link in the title or description — such posts are blocked automatically. Buyers message you only inside Road To CA.</span>
                     </div>
                     <div class="field full">
                         <label for="sell-photo">Book photos (3 to 6) *</label>
@@ -352,14 +342,13 @@
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="chat-title">
             <div class="sheet-head"><h2 id="chat-title">Message</h2>
             <button class="close-x" id="chat-close" type="button" aria-label="Close chat">&times;</button></div>
-            <div class="rule-note"><strong>💬 Keep chat inside Road To CA</strong>Sharing mobile number, Facebook ID, WhatsApp, Telegram, email or links is not allowed.</div>
             <div class="chat-msgs" id="chat-msgs"></div>
             <div class="blocked-note" id="chat-blocked" role="alert" hidden></div>
             <form class="composer" id="chat-form">
                 <input id="chat-input" maxlength="1000" placeholder="Write a message…" autocomplete="off">
                 <button class="btn" type="submit">Send</button>
             </form>
-            <p class="meta" style="margin-top:.5rem">Keep all talk here inside Road To CA. Meet in a public place and check the book before paying.
+            <p class="meta" style="margin-top:.5rem">
             <button type="button" id="chat-report" style="background:none;border:0;color:var(--primary-maroon);font-weight:700;cursor:pointer">Report chat</button></p>
         </div>
     </div>

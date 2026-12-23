@@ -281,10 +281,6 @@ async function openDetails(listing) {
     extra.append(btn('💬 Message Seller', 'btn gold', () => openChatForListing(listing)));
     extra.append(btn('Report', 'btn small light', (b) => reportTarget({ listingId: listing.id, type: 'post' }, b)));
     body.append(extra);
-    const rule = el('div', 'rule-note');
-    rule.append(el('strong', '', '💬 Chat only inside Road To CA'));
-    rule.append(document.createTextNode('Sharing mobile number, Facebook ID, WhatsApp, Telegram, email or any other contact is not allowed. Keep all talk in Message, meet in a public place and check the book before paying.'));
-    body.append(rule);
 }
 function renderDetailsActions() {
     const host = $('details-actions');
@@ -360,8 +356,7 @@ async function recordContactAttempt(types, context, listingId) {
 async function blockContactSharing(types, context, listingId, label) {
     const total = await recordContactAttempt(types, context, listingId);
     const state = total === null ? null : contactAttemptState(total - 1);
-    return `${label} blocked — contact sharing is not allowed (${types.join(', ')} detected). `
-        + 'Please communicate only inside Road To CA.'
+    return `⚠️ ${label} blocked (${types.join(', ')} detected). Stay safe: chat only inside Road To CA — sharing mobile number, Facebook ID, WhatsApp, Telegram, email or links is not allowed and is blocked automatically. Meet in a public place, check the book before paying, and never pay in advance to someone you do not know.`
         + (state ? ` ${state.warning}` : '');
 }
 async function sendChat(event) {
