@@ -128,7 +128,26 @@
         .msg{max-width:82%;padding:.5rem .75rem;border-radius:14px;background:var(--cream);align-self:flex-start;overflow-wrap:anywhere}
         .msg.me{background:var(--primary-maroon);color:#fff;align-self:flex-end}
         .composer{display:flex;gap:.5rem}.composer input{flex:1;min-height:2.7rem;padding:.6rem .75rem;border:1px solid var(--border-color);border-radius:9px}
-        .chat-row{display:flex;justify-content:space-between;gap:1rem;width:100%;text-align:left;background:#fff;border:1px solid var(--border-color);border-radius:12px;padding:.8rem 1rem;margin-bottom:.6rem;cursor:pointer;font:500 .92rem 'Inter',sans-serif}
+        .chat-row{display:flex;align-items:center;gap:.75rem;width:100%;text-align:left;background:#fff;border:1px solid var(--border-color);border-radius:12px;padding:.7rem .9rem;margin-bottom:.6rem;cursor:pointer;font:500 .92rem 'Inter',sans-serif}
+        .avatar{flex:0 0 auto;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--primary-maroon),var(--deep-maroon));color:#F3D27A;font:800 1.05rem 'Montserrat',sans-serif;border:2px solid var(--gold);overflow:hidden}
+        .avatar img{width:100%;height:100%;object-fit:cover;display:block}
+        .avatar.small{width:30px;height:30px;font-size:.82rem;border-width:1.5px}
+        .chat-head{display:flex;align-items:center;gap:.7rem;min-width:0}
+        .chat-head .who{min-width:0}
+        .chat-head h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .chat-head .book-line{color:var(--text-muted);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .chat-head .book-line .price-bit{color:var(--primary-maroon);font-weight:800}
+        .msg-row{display:flex;gap:.45rem;align-items:flex-end;align-self:flex-start;max-width:88%}
+        .msg-row.me{align-self:flex-end;flex-direction:row-reverse}
+        .msg-wrap{display:flex;flex-direction:column;gap:.15rem;min-width:0}
+        .msg-row.me .msg-wrap{align-items:flex-end}
+        .msg-name{font-size:.72rem;font-weight:800;color:var(--primary-maroon);padding:0 .35rem}
+        .msg-row.me .msg-name{color:var(--text-muted)}
+        .msg-row .msg{max-width:100%}
+        .inbox-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:.05rem}
+        .inbox-name{font-weight:800;color:var(--deep-maroon);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .inbox-book{font-size:.8rem;color:var(--primary-maroon);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .inbox-last{font-size:.83rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .unread{background:var(--gold);color:var(--deep-maroon);border-radius:999px;padding:.05rem .5rem;font-size:.72rem;font-weight:800}
         .photo-previews{display:flex;gap:.45rem;flex-wrap:wrap}.photo-previews img{width:72px;height:72px;object-fit:cover;border-radius:9px;border:1px solid var(--border-color)}
         .reaction-picker{position:absolute;right:2px;bottom:calc(100% + 6px);transform:translateY(8px) scale(.6);transform-origin:bottom right;display:flex;gap:2px;background:#fff;border:1px solid var(--border-color);border-radius:999px;padding:6px 8px;box-shadow:0 6px 20px rgba(107,5,24,.2);opacity:0;pointer-events:none;transition:.18s ease;z-index:5}
@@ -343,7 +362,7 @@
 
     <div class="overlay" id="chat-overlay" hidden>
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="chat-title">
-            <div class="sheet-head"><h2 id="chat-title">Message</h2>
+            <div class="sheet-head"><div class="chat-head"><span class="avatar" id="chat-avatar" aria-hidden="true">S</span><div class="who"><h2 id="chat-title">Message</h2><p class="book-line" id="chat-subtitle"></p></div></div>
             <button class="close-x" id="chat-close" type="button" aria-label="Close chat">&times;</button></div>
             <div class="deal-bar" id="deal-bar"></div>
             <div class="chat-msgs" id="chat-msgs"></div>

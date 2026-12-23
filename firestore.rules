@@ -253,6 +253,8 @@ service cloud.firestore {
         && data.district is string && data.district.size() > 0 && data.district.size() <= 60
         && data.photoData is string && data.photoData.size() <= 180000
         && data.sellerName is string && data.sellerName.size() <= 120
+        && data.get('sellerPhoto', '') is string
+        && data.get('sellerPhoto', '').size() <= 2048
         && data.get('description', '') is string
         && data.get('description', '').size() <= 600
         && data.get('videoUrl', '') is string
@@ -281,7 +283,7 @@ service cloud.firestore {
           'title', 'subject', 'author', 'edition', 'condition', 'price',
           'negotiable', 'district', 'description', 'photoData', 'imageCount',
           'videoUrl', 'commentCount', 'reactionCount', 'postYear', 'postMonth',
-          'sellerUid', 'sellerName', 'status', 'featured', 'createdAt', 'updatedAt'
+          'sellerUid', 'sellerName', 'sellerPhoto', 'status', 'featured', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
           'title', 'subject', 'author', 'edition', 'condition', 'price',
@@ -605,7 +607,7 @@ service cloud.firestore {
         && chatId == request.resource.data.listingId + '_' + request.auth.uid
         && request.resource.data.keys().hasOnly([
           'listingId', 'buyerUid', 'sellerUid', 'participants', 'buyerName',
-          'sellerName', 'listingTitle', 'listingPrice', 'dealBuyerConfirmed',
+          'sellerName', 'buyerPhoto', 'sellerPhoto', 'listingTitle', 'listingPrice', 'dealBuyerConfirmed',
           'dealSellerConfirmed', 'dealStatus', 'lastMessage', 'lastSenderUid',
           'createdAt', 'lastMessageAt'])
         && request.resource.data.buyerUid == request.auth.uid
@@ -619,6 +621,14 @@ service cloud.firestore {
         && request.resource.data.listingPrice is number
         && request.resource.data.listingPrice >= 0
         && request.resource.data.listingPrice <= 100000
+        && request.resource.data.buyerName is string
+        && request.resource.data.buyerName.size() <= 120
+        && request.resource.data.sellerName is string
+        && request.resource.data.sellerName.size() <= 120
+        && request.resource.data.get('buyerPhoto', '') is string
+        && request.resource.data.get('buyerPhoto', '').size() <= 2048
+        && request.resource.data.get('sellerPhoto', '') is string
+        && request.resource.data.get('sellerPhoto', '').size() <= 2048
         && request.resource.data.dealBuyerConfirmed == false
         && request.resource.data.dealSellerConfirmed == false
         && request.resource.data.dealStatus == 'open'
@@ -646,6 +656,29 @@ service cloud.firestore {
             && request.resource.data.dealBuyerConfirmed == true
             && request.resource.data.dealSellerConfirmed == true
             && request.resource.data.dealDoneAt == request.time));
+      // Chat identity backfill: each side may fill only their own
+      // display name / photo so the other person can identify them.
+      allow update: if request.auth != null
+        && request.auth.uid in resource.data.participants
+        && !isBlockedUser(request.auth.uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['buyerName', 'sellerName', 'buyerPhoto', 'sellerPhoto'])
+        && (request.auth.uid == resource.data.buyerUid
+          || request.resource.data.get('buyerName', '') == resource.data.get('buyerName', ''))
+        && (request.auth.uid == resource.data.buyerUid
+          || request.resource.data.get('buyerPhoto', '') == resource.data.get('buyerPhoto', ''))
+        && (request.auth.uid == resource.data.sellerUid
+          || request.resource.data.get('sellerName', '') == resource.data.get('sellerName', ''))
+        && (request.auth.uid == resource.data.sellerUid
+          || request.resource.data.get('sellerPhoto', '') == resource.data.get('sellerPhoto', ''))
+        && request.resource.data.get('buyerName', '') is string
+        && request.resource.data.get('buyerName', '').size() <= 120
+        && request.resource.data.get('sellerName', '') is string
+        && request.resource.data.get('sellerName', '').size() <= 120
+        && request.resource.data.get('buyerPhoto', '') is string
+        && request.resource.data.get('buyerPhoto', '').size() <= 2048
+        && request.resource.data.get('sellerPhoto', '') is string
+        && request.resource.data.get('sellerPhoto', '').size() <= 2048;
       allow update: if request.auth != null
         && request.auth.uid in resource.data.participants
         && !isBlockedUser(request.auth.uid)
@@ -669,8 +702,10 @@ service cloud.firestore {
           && request.auth.uid in get(/databases/$(database)/documents/bookChats/$(chatId)).data.participants
           && get(/databases/$(database)/documents/bookChats/$(chatId)).data.get('dealStatus', 'open') == 'open'
           && get(/databases/$(database)/documents/bookListings/$(get(/databases/$(database)/documents/bookChats/$(chatId)).data.listingId)).data.status == 'approved'
-          && request.resource.data.keys().hasOnly(['senderUid', 'text', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['senderUid', 'senderName', 'text', 'createdAt'])
           && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.get('senderName', '') is string
+          && request.resource.data.get('senderName', '').size() <= 120
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 1000

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-to-ca-site-shell-v20';
+const CACHE_NAME = 'road-to-ca-site-shell-v21';
 const APP_SHELL = [
     'index.html',
     'assurance.html',

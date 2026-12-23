@@ -57,6 +57,57 @@ function isExpired(l) {
 function findListing(id) {
     return [...approvedListings, ...soldListings, ...myListings].find((l) => l.id === id);
 }
+/* ---------- chat identity (Messenger-style names) ---------- */
+function cleanName(name, fallback = 'CA student') {
+    const n = String(name || '').trim().slice(0, 120);
+    return n || fallback;
+}
+function nameInitial(name) {
+    const n = cleanName(name, 'S');
+    return (n.match(/[\p{L}\p{N}]/u) || ['S'])[0].toUpperCase();
+}
+function avatarEl(name, photo, small = false) {
+    const a = el('span', `avatar${small ? ' small' : ''}`, nameInitial(name));
+    a.setAttribute('aria-hidden', 'true');
+    if (photo) {
+        const img = document.createElement('img');
+        img.src = photo; img.alt = ''; img.referrerPolicy = 'no-referrer'; img.loading = 'lazy';
+        img.addEventListener('error', () => img.remove());
+        a.replaceChildren(img);
+    }
+    return a;
+}
+function setAvatar(node, name, photo) {
+    if (!node) return;
+    node.replaceChildren(...avatarEl(name, photo).childNodes);
+    if (!node.childNodes.length) node.textContent = nameInitial(name);
+}
+// Who is on the other side of this chat, from the names stored on the
+// chat document. Fallbacks: the listing's seller name, then a plain
+// role label. (Other students' profile documents are private in the
+// rules, so names/photos are stored on the chat itself at creation.)
+function otherParty(chat) {
+    if (!chat || !currentUser) return { name: 'CA student', photo: '', role: 'Student' };
+    const iAmBuyer = currentUser.uid === chat.buyerUid;
+    const listing = chat.listingId ? findListing(chat.listingId) : null;
+    const name = iAmBuyer
+        ? cleanName(chat.sellerName || listing?.sellerName, 'Seller')
+        : cleanName(chat.buyerName, 'Buyer');
+    return {
+        name,
+        photo: (iAmBuyer ? chat.sellerPhoto : chat.buyerPhoto) || '',
+        role: iAmBuyer ? 'Seller' : 'Buyer'
+    };
+}
+function myChatName() { return cleanName(currentUser?.displayName); }
+function renderChatHeader(chat) {
+    if (!chat) return;
+    const other = otherParty(chat);
+    $('chat-title').textContent = other.name;
+    const price = Number(chat.listingPrice) > 0 ? ` · BDT ${Number(chat.listingPrice).toLocaleString('en-IN')}` : '';
+    $('chat-subtitle').textContent = `${other.role} · ${chat.listingTitle || chat.title || 'Book'}${price}`;
+    setAvatar($('chat-avatar'), other.name, other.photo);
+}
 
 /* ---------- tabs ---------- */
 function showTab(which) {
@@ -303,8 +354,10 @@ async function openChatForListing(listing) {
             await setDoc(ref, {
                 listingId: listing.id, buyerUid: currentUser.uid, sellerUid: listing.sellerUid,
                 participants: [currentUser.uid, listing.sellerUid],
-                buyerName: (currentUser.displayName || 'CA student').slice(0, 120),
-                sellerName: (listing.sellerName || 'CA student').slice(0, 120),
+                buyerName: cleanName(currentUser.displayName),
+                sellerName: cleanName(listing.sellerName),
+                buyerPhoto: String(currentUser.photoURL || '').slice(0, 2048),
+                sellerPhoto: String(listing.sellerPhoto || '').slice(0, 2048),
                 listingTitle: (listing.title || 'Book').slice(0, 140),
                 listingPrice: Number(listing.price) || 0,
                 dealBuyerConfirmed: false, dealSellerConfirmed: false, dealStatus: 'open',
@@ -314,7 +367,10 @@ async function openChatForListing(listing) {
             const snap = await getDoc(ref);
             if (!snap.exists()) throw createError;
         }
-        openChat({ id: chatId, listingId: listing.id, title: listing.title });
+        openChat({ id: chatId, listingId: listing.id, title: listing.title, listingTitle: listing.title,
+            listingPrice: Number(listing.price) || 0, buyerUid: currentUser.uid, sellerUid: listing.sellerUid,
+            buyerName: cleanName(currentUser.displayName), sellerName: cleanName(listing.sellerName),
+            buyerPhoto: String(currentUser.photoURL || ''), sellerPhoto: String(listing.sellerPhoto || '') });
     } catch (error) {
         console.error('Chat failed.', error);
         setStatus('Chat could not be opened. Please publish the latest security rules in Firebase, then refresh and try again.', 'error');
@@ -379,15 +435,38 @@ async function markDealDone(chat, button) {
         setStatus('Could not mark Deal Done. The updated security rules may not be published yet, or the post is already sold.', 'error');
     }
 }
+let identityBackfilledFor = '';
+async function backfillOwnChatIdentity(chat) {
+    // Older chats may lack a real name/photo for my side; fill only my
+    // own fields once, so the other person sees who I am.
+    if (!currentUser || !chat?.id || identityBackfilledFor === chat.id) return;
+    const iAmBuyer = currentUser.uid === chat.buyerUid;
+    const nameField = iAmBuyer ? 'buyerName' : 'sellerName';
+    const photoField = iAmBuyer ? 'buyerPhoto' : 'sellerPhoto';
+    const update = {};
+    if (!chat[nameField] || chat[nameField] === 'CA student') {
+        if (myChatName() !== 'CA student') update[nameField] = myChatName();
+    }
+    if (!chat[photoField] && currentUser.photoURL) update[photoField] = String(currentUser.photoURL).slice(0, 2048);
+    if (!Object.keys(update).length) { identityBackfilledFor = chat.id; return; }
+    identityBackfilledFor = chat.id;
+    try { await updateDoc(doc(db, 'bookChats', chat.id), update); }
+    catch (e) { console.error('Chat name backfill failed.', e); }
+}
 function openChat(chat) {
     currentChat = chat;
-    $('chat-title').textContent = `Message · ${chat.title || 'Book'}`;
+    renderChatHeader(chat);
     $('chat-blocked').hidden = true;
     $('chat-input').classList.remove('blocked-input');
     $('chat-overlay').hidden = false;
     if (unsubChatDoc) unsubChatDoc();
     unsubChatDoc = onSnapshot(doc(db, 'bookChats', chat.id), (snap) => {
-        if (snap.exists()) renderDealBar({ id: chat.id, ...snap.data() });
+        if (!snap.exists()) return;
+        const data = { id: chat.id, ...snap.data() };
+        currentChat = { ...currentChat, ...data };
+        renderChatHeader(data);
+        renderDealBar(data);
+        backfillOwnChatIdentity(data);
     }, (e) => console.error('Chat state failed.', e));
     const box = $('chat-msgs');
     box.replaceChildren(el('p', 'meta', 'Loading messages…'));
@@ -397,9 +476,33 @@ function openChat(chat) {
         (snap) => {
             const msgs = snap.docs.map((d) => d.data())
                 .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
-            box.replaceChildren(...(msgs.length
-                ? msgs.map((m) => el('div', `msg${currentUser && m.senderUid === currentUser.uid ? ' me' : ''}`, m.text || ''))
-                : [el('p', 'meta', 'No messages yet. Say hello and ask if the book is available.')]));
+            if (!msgs.length) {
+                const other = otherParty(currentChat);
+                box.replaceChildren(el('p', 'meta', `No messages yet. Say hello to ${other.name} and ask if the book is available.`));
+            } else {
+                const other = otherParty(currentChat);
+                let prevSender = '';
+                box.replaceChildren(...msgs.map((m) => {
+                    const mine = currentUser && m.senderUid === currentUser.uid;
+                    const senderName = mine ? 'You' : cleanName(m.senderName || other.name, other.role);
+                    const row = el('div', `msg-row${mine ? ' me' : ''}`);
+                    // Avatar + name label only when the sender changes,
+                    // like Messenger grouping.
+                    if (m.senderUid !== prevSender) {
+                        row.append(avatarEl(mine ? myChatName() : senderName,
+                            mine ? currentUser.photoURL : other.photo, true));
+                    } else {
+                        const spacer = el('span', 'avatar small'); spacer.style.visibility = 'hidden';
+                        row.append(spacer);
+                    }
+                    const wrap = el('div', 'msg-wrap');
+                    if (m.senderUid !== prevSender) wrap.append(el('span', 'msg-name', senderName));
+                    wrap.append(el('div', `msg${mine ? ' me' : ''}`, m.text || ''));
+                    row.append(wrap);
+                    prevSender = m.senderUid;
+                    return row;
+                }));
+            }
             box.scrollTop = box.scrollHeight;
         },
         (error) => { console.error('Messages failed.', error); box.replaceChildren(el('p', 'meta', 'Messages could not be loaded.')); }
@@ -454,7 +557,7 @@ async function sendChat(event) {
     try {
         const batch = writeBatch(db);
         batch.set(doc(collection(db, 'bookChats', currentChat.id, 'messages')), {
-            senderUid: currentUser.uid, text, createdAt: serverTimestamp()
+            senderUid: currentUser.uid, senderName: myChatName(), text, createdAt: serverTimestamp()
         });
         batch.update(doc(db, 'bookChats', currentChat.id), {
             lastMessage: text.slice(0, 140), lastSenderUid: currentUser.uid, lastMessageAt: serverTimestamp()
@@ -477,13 +580,21 @@ function watchInbox() {
             const chats = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
                 .sort((a, b) => (b.lastMessageAt?.toMillis?.() || 0) - (a.lastMessageAt?.toMillis?.() || 0));
             box.replaceChildren(...(chats.length ? chats.map((c) => {
-                const other = c.buyerUid === currentUser.uid ? c.sellerName : c.buyerName;
+                const other = otherParty(c);
                 const row = el('button', 'chat-row'); row.type = 'button';
-                const left = el('span', '', `${c.listingTitle || 'Book'} — ${other || 'Student'}${c.lastMessage ? `: ${c.lastMessage}` : ''}`);
-                row.append(left);
+                row.append(avatarEl(other.name, other.photo));
+                const main = el('span', 'inbox-main');
+                main.append(el('span', 'inbox-name', other.name));
+                const price = Number(c.listingPrice) > 0 ? ` · BDT ${Number(c.listingPrice).toLocaleString('en-IN')}` : '';
+                main.append(el('span', 'inbox-book', `${c.listingTitle || 'Book'}${price}`));
+                const last = c.lastMessage
+                    ? `${c.lastSenderUid === currentUser.uid ? 'You: ' : `${other.name.split(' ')[0]}: `}${c.lastMessage}`
+                    : 'No messages yet';
+                main.append(el('span', 'inbox-last', last));
+                row.append(main);
                 if (c.dealStatus === 'done') row.append(el('span', 'unread', 'Deal Done'));
                 else if (c.lastSenderUid && c.lastSenderUid !== currentUser.uid) row.append(el('span', 'unread', 'New'));
-                row.addEventListener('click', () => openChat({ id: c.id, listingId: c.listingId, title: c.listingTitle }));
+                row.addEventListener('click', () => openChat({ ...c, title: c.listingTitle }));
                 return row;
             }) : [el('p', 'meta', 'No chats yet. Tap Message on a book to talk to the seller.')]));
         },
@@ -714,7 +825,8 @@ async function submitListing(event) {
             videoUrl: videoUrl.slice(0, 300),
             commentCount: 0, reactionCount: 0, postYear: year, postMonth: month,
             sellerUid: currentUser.uid,
-            sellerName: (currentUser.displayName || 'CA student').slice(0, 120),
+            sellerName: cleanName(currentUser.displayName),
+            sellerPhoto: String(currentUser.photoURL || '').slice(0, 2048),
             status: 'pending', featured: false,
             createdAt: serverTimestamp(), updatedAt: serverTimestamp()
         });
