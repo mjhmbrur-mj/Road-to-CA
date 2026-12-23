@@ -50,9 +50,9 @@
         .section-head h2{font:800 1.3rem 'Montserrat',sans-serif;color:var(--deep-maroon)}
         .count{color:var(--text-muted);font-size:.88rem}
         .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:1rem}
-        .book{background:#fff;border:1px solid var(--border-color);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 4px 16px rgba(74,0,14,.05)}
-        .book .photo{width:100%;height:180px;object-fit:cover;background:var(--pill-bg);display:block}
-        .book .no-photo{height:180px;display:grid;place-items:center;background:linear-gradient(135deg,var(--pill-bg),#F3E7CE);color:var(--primary-maroon);font-size:2.6rem}
+        .book{background:#fff;border:1px solid var(--border-color);border-radius:14px;overflow:visible;display:flex;flex-direction:column;box-shadow:0 4px 16px rgba(74,0,14,.05)}
+        .book .photo{width:100%;height:180px;object-fit:cover;background:var(--pill-bg);display:block;border-radius:14px 14px 0 0}
+        .book .no-photo{height:180px;border-radius:14px 14px 0 0;display:grid;place-items:center;background:linear-gradient(135deg,var(--pill-bg),#F3E7CE);color:var(--primary-maroon);font-size:2.6rem}
         .book .body{padding:.95rem 1rem 1.05rem;display:flex;flex-direction:column;gap:.35rem;flex:1}
         .book h3{font:700 1.02rem/1.35 'Montserrat',sans-serif;color:var(--deep-maroon);overflow-wrap:anywhere}
         .meta{color:var(--text-muted);font-size:.83rem;overflow-wrap:anywhere}
@@ -88,12 +88,32 @@
         @media(max-width:900px){.filters{grid-template-columns:1fr 1fr}.filters .search-field{grid-column:1/-1}}
         @media(max-width:640px){.form-grid{grid-template-columns:1fr}.nav-container{padding:.7rem 1rem}.site-logo{width:130px;height:44px}}
 
-        .main-tabs{display:flex;background:#fff;border:1px solid var(--border-color);border-radius:12px;overflow:hidden;margin-bottom:1rem}
-        .main-tabs button{flex:1;padding:.85rem;font:800 1rem 'Montserrat',sans-serif;background:#fff;border:0;color:var(--text-muted);cursor:pointer;border-bottom:3px solid transparent}
-        .main-tabs button.active{color:var(--primary-maroon);border-bottom-color:var(--gold);background:var(--cream)}
+        .main-tabs{position:relative;display:flex;margin:0 auto 1.1rem;max-width:560px;padding:5px;background:#F3E7D3;border:1px solid #E8D9BD;border-radius:999px;box-shadow:inset 0 1px 4px rgba(107,5,24,.12)}
+        .main-tabs .thumb{position:absolute;top:5px;left:5px;width:calc(50% - 5px);height:calc(100% - 10px);border-radius:999px;background:linear-gradient(135deg,#8A0A24,#6B0518 55%,#4D0311);box-shadow:0 4px 14px rgba(107,5,24,.35),0 0 0 2px rgba(232,193,90,.45),inset 0 -3px 0 #C99700;transition:transform .32s cubic-bezier(.34,1.4,.4,1)}
+        .main-tabs.sell .thumb{transform:translateX(100%)}
+        .main-tabs button{position:relative;z-index:1;flex:1;padding:.8rem .3rem .7rem;font:800 1rem 'Montserrat',sans-serif;background:none;border:0;color:#7A2436;cursor:pointer;border-radius:999px;letter-spacing:.05em;overflow:hidden;-webkit-tap-highlight-color:transparent;transition:color .25s,transform .12s}
+        .main-tabs button small{display:block;font:600 .68rem 'Inter',sans-serif;letter-spacing:.02em;opacity:.9;margin-top:.1rem}
+        .main-tabs button .ic{display:inline-block;transition:transform .25s}
+        .main-tabs button.active{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+        .main-tabs button.active small{color:#F3D98B}
+        .main-tabs button.active .ic{transform:scale(1.25) rotate(-6deg)}
+        .main-tabs button:active{transform:scale(.96)}
+        .main-tabs button::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:14px;border-radius:50%;background:rgba(232,193,90,.6);transform:translate(-50%,-50%) scale(0);opacity:0;pointer-events:none}
+        .main-tabs button:active::after{animation:tab-ripple .45s ease-out}
+        @keyframes tab-ripple{0%{transform:translate(-50%,-50%) scale(0);opacity:.9}100%{transform:translate(-50%,-50%) scale(16);opacity:0}}
+        .main-tabs .badge{display:inline-block;min-width:20px;padding:.05rem .4rem;margin-left:.35rem;border-radius:999px;background:#C99700;color:#fff;font:800 .7rem 'Inter',sans-serif;vertical-align:2px}
+        .main-tabs button.active .badge{background:#E8C15A;color:#6B0518}
         .post-actions{display:flex;border-top:1px solid var(--border-color);margin-top:.6rem}
-        .post-actions button{flex:1;background:none;border:0;padding:.6rem .2rem;font:700 .82rem 'Inter',sans-serif;color:var(--deep-maroon);cursor:pointer}
-        .post-actions button.reacted{color:var(--primary-maroon)}
+        .post-actions>button,.post-actions .react-wrap{flex:1}
+        .post-actions button{background:none;border:0;padding:.6rem .2rem;font:700 .85rem 'Inter',sans-serif;color:#555;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+        .post-actions>button:active{background:#FAF3E3}
+        .react-wrap{position:relative;display:flex}
+        .react-wrap .react-btn{flex:1}
+        .react-wrap .ric{display:inline-block}
+        .react-wrap.pop .ric{animation:react-pop .45s ease}
+        @keyframes react-pop{0%{transform:scale(1)}35%{transform:scale(1.9) rotate(-10deg)}65%{transform:scale(.85)}100%{transform:scale(1)}}
+        .r-like{color:#1877F2!important}.r-love{color:#E41E3F!important}.r-care{color:#D99A06!important}
+        .r-wow{color:#D99A06!important}.r-sad{color:#D99A06!important}.r-angry{color:#E9710F!important}
         .video-badge{position:absolute;right:.6rem;bottom:.6rem;background:rgba(0,0,0,.75);color:#fff;border-radius:999px;padding:.2rem .6rem;font-size:.75rem;font-weight:700}
         .photo-wrap{position:relative}
         .overlay{position:fixed;inset:0;background:rgba(30,0,6,.55);z-index:2000;display:flex;align-items:flex-end;justify-content:center}
@@ -106,8 +126,6 @@
         .gallery img{width:78%;max-width:420px;height:240px;object-fit:cover;border-radius:12px;flex:0 0 auto;background:var(--pill-bg)}
         .video-box{aspect-ratio:16/9;background:#000;border-radius:12px;display:grid;place-items:center;margin:.6rem 0}
         .video-box iframe{width:100%;height:100%;border:0;border-radius:12px}
-        .comment{border-top:1px solid var(--border-color);padding:.55rem 0;font-size:.9rem}
-        .comment .meta button{background:none;border:0;color:var(--primary-maroon);font-weight:700;cursor:pointer;padding:0 .4rem 0 0}
         .chat-msgs{display:flex;flex-direction:column;gap:.45rem;padding:.8rem 0;min-height:220px}
         .msg{max-width:82%;padding:.5rem .75rem;border-radius:14px;background:var(--cream);align-self:flex-start;overflow-wrap:anywhere}
         .msg.me{background:var(--primary-maroon);color:#fff;align-self:flex-end}
@@ -115,7 +133,23 @@
         .chat-row{display:flex;justify-content:space-between;gap:1rem;width:100%;text-align:left;background:#fff;border:1px solid var(--border-color);border-radius:12px;padding:.8rem 1rem;margin-bottom:.6rem;cursor:pointer;font:500 .92rem 'Inter',sans-serif}
         .unread{background:var(--gold);color:var(--deep-maroon);border-radius:999px;padding:.05rem .5rem;font-size:.72rem;font-weight:800}
         .photo-previews{display:flex;gap:.45rem;flex-wrap:wrap}.photo-previews img{width:72px;height:72px;object-fit:cover;border-radius:9px;border:1px solid var(--border-color)}
-        .reaction-picker{display:flex;gap:.3rem;padding:.4rem 0}.reaction-picker button{background:var(--cream);border:1px solid var(--border-color);border-radius:999px;padding:.3rem .6rem;cursor:pointer;font-size:.85rem}
+        .reaction-picker{position:absolute;right:2px;bottom:calc(100% + 6px);transform:translateY(8px) scale(.6);transform-origin:bottom right;display:flex;gap:2px;background:#fff;border:1px solid var(--border-color);border-radius:999px;padding:6px 8px;box-shadow:0 6px 20px rgba(107,5,24,.2);opacity:0;pointer-events:none;transition:.18s ease;z-index:5}
+        .react-wrap.open .reaction-picker{opacity:1;pointer-events:auto;transform:none}
+        .reaction-picker button{border:0;background:none;font-size:26px;line-height:1;padding:2px;cursor:pointer;position:relative;transform:translateY(10px) scale(.5);transition:.18s ease}
+        .react-wrap.open .reaction-picker button{transform:none}
+        .reaction-picker button:nth-child(2){transition-delay:.03s}.reaction-picker button:nth-child(3){transition-delay:.06s}
+        .reaction-picker button:nth-child(4){transition-delay:.09s}.reaction-picker button:nth-child(5){transition-delay:.12s}
+        .reaction-picker button:nth-child(6){transition-delay:.15s}
+        .reaction-picker button:hover,.reaction-picker button:focus{transform:scale(1.45) translateY(-5px)}
+        .reaction-picker button::after{content:attr(data-l);position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);background:#2B2B2B;color:#fff;font:700 10px 'Inter',sans-serif;padding:2px 7px;border-radius:8px;opacity:0;pointer-events:none;white-space:nowrap}
+        .reaction-picker button:hover::after,.reaction-picker button:focus::after{opacity:1}
+        .rule-note{background:#FFF3D6;border:1px solid #E8C15A;border-radius:12px;padding:.8rem .95rem;font-size:.88rem;line-height:1.55;color:var(--primary-maroon);margin:.7rem 0}
+        .rule-note strong{display:block;margin-bottom:.15rem}
+        .blocked-note{background:#FDECEC;border:1.5px solid #E41E3F;border-radius:12px;padding:.8rem .95rem;font-size:.88rem;line-height:1.55;color:#7A0A1E;margin:.7rem 0;animation:blocked-shake .4s ease}
+        .blocked-note strong{display:block}
+        @keyframes blocked-shake{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+        .composer input.blocked-input{border-color:#E41E3F;background:#FFF5F6}
+        .field input.blocked-input,.field textarea.blocked-input{border-color:#E41E3F;background:#FFF5F6}
         .load-more{display:block;margin:1.2rem auto}
         @media(max-width:768px){.bottom-nav{display:flex}body{padding-bottom:4.6rem}}
     </style>
@@ -172,12 +206,13 @@
 
         <div class="safety" role="note">
             <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-            <p><strong>Stay safe:</strong> meet the other student in a public place, check the book before paying, and never pay in advance to someone you do not know. Road to CA only connects students — payment and delivery are between you two.</p>
+            <p><strong>Stay safe:</strong> chat only inside Road To CA — sharing mobile number, Facebook ID, WhatsApp, Telegram, email or links is not allowed and is blocked automatically. Meet in a public place, check the book before paying, and never pay in advance to someone you do not know.</p>
         </div>
 
-        <div class="main-tabs" role="tablist" aria-label="Buy or Sell">
-            <button type="button" id="tab-buy" class="active" role="tab" aria-selected="true">BUY</button>
-            <button type="button" id="tab-sell" role="tab" aria-selected="false">SELL</button>
+        <div class="main-tabs" id="main-tabs" role="tablist" aria-label="Buy or Sell">
+            <span class="thumb" aria-hidden="true"></span>
+            <button type="button" id="tab-buy" class="active" role="tab" aria-selected="true"><span class="ic">🛒</span> BUY<span class="badge" id="buy-count-badge" hidden></span><small>Find a book</small></button>
+            <button type="button" id="tab-sell" role="tab" aria-selected="false"><span class="ic">🏷️</span> SELL<small>Post your book · 3/month</small></button>
         </div>
 
         <section id="panel-buy">
@@ -237,7 +272,7 @@
             <span class="count">Free listing · shown after approval</span>
         </div>
         <section class="card">
-            <p id="sell-signed-out">Please sign in with Google first, so buyers can trust your listing and contact you safely.
+            <p id="sell-signed-out">Please sign in with Google first, so buyers can trust your listing and message you inside Road To CA.
                 <button class="btn small" id="sell-sign-in" type="button" style="margin-left:.5rem"><i class="fa-brands fa-google" aria-hidden="true"></i> Sign in</button>
             </p>
             <form id="sell-form" hidden>
@@ -271,14 +306,10 @@
                         <input id="sell-district" required maxlength="60" placeholder="e.g. Rangpur" list="district-list">
                         <datalist id="district-list"></datalist>
                     </div>
-                    <div class="field">
-                        <label for="sell-whatsapp">WhatsApp number *</label>
-                        <input id="sell-whatsapp" type="tel" required maxlength="20" placeholder="01XXXXXXXXX">
-                        <span class="hint">Shown only to signed-in students, never publicly.</span>
-                    </div>
                     <div class="field full">
                         <label for="sell-description">Description</label>
                         <textarea id="sell-description" maxlength="600" rows="3" placeholder="e.g. Highlighted in a few chapters, no pages missing."></textarea>
+                        <span class="hint">🚫 Do not write mobile number, Facebook ID, WhatsApp, Telegram, email or any link in the title or description — such posts are blocked automatically. Buyers message you only inside Road To CA.</span>
                     </div>
                     <div class="field full">
                         <label for="sell-photo">Book photos (3 to 6) *</label>
@@ -321,12 +352,14 @@
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="chat-title">
             <div class="sheet-head"><h2 id="chat-title">Message</h2>
             <button class="close-x" id="chat-close" type="button" aria-label="Close chat">&times;</button></div>
+            <div class="rule-note"><strong>💬 Keep chat inside Road To CA</strong>Sharing mobile number, Facebook ID, WhatsApp, Telegram, email or links is not allowed.</div>
             <div class="chat-msgs" id="chat-msgs"></div>
+            <div class="blocked-note" id="chat-blocked" role="alert" hidden></div>
             <form class="composer" id="chat-form">
                 <input id="chat-input" maxlength="1000" placeholder="Write a message…" autocomplete="off">
                 <button class="btn" type="submit">Send</button>
             </form>
-            <p class="meta" style="margin-top:.5rem">Keep deal talk here. Meet in a public place and check the book before paying.
+            <p class="meta" style="margin-top:.5rem">Keep all talk here inside Road To CA. Meet in a public place and check the book before paying.
             <button type="button" id="chat-report" style="background:none;border:0;color:var(--primary-maroon);font-weight:700;cursor:pointer">Report chat</button></p>
         </div>
     </div>

@@ -5,10 +5,11 @@ import {
     onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import {
-    CONDITIONS, MAX_POSTS_PER_MONTH, REACTIONS, REACTION_LABELS, SUBJECTS,
-    canPostThisMonth, chatIdFor, filterSortListings, monthParts, nextReaction,
-    normaliseWhatsApp, parseVideoLink, postCounterId, postsLeftThisMonth,
-    ratingLabel, sellerRatings, validComment, validMessage, validateImages
+    CONDITIONS, MAX_POSTS_PER_MONTH, REACTIONS, REACTION_EMOJI, REACTION_LABELS, SUBJECTS,
+    canPostThisMonth, chatIdFor, contactAttemptState, detectContactSharing,
+    filterSortListings, monthParts, nextReaction, parseVideoLink, postCounterId,
+    postsLeftThisMonth, ratingLabel, sellerRatings, validMessage, validateImages,
+    validateNoContact
 } from './book-bazaar-logic.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,7 +27,6 @@ let photosData = [];
 let visibleCount = BATCH;
 let postCount = 0;
 let detailsListing = null;
-let replyParentId = null;
 let currentChat = null; // {id, listingId, buyerUid, sellerUid, title}
 let unsubMessages = null;
 let unsubInbox = null;
@@ -65,6 +65,7 @@ function showTab(which) {
     $('panel-sell').hidden = buy;
     $('tab-buy').classList.toggle('active', buy);
     $('tab-sell').classList.toggle('active', !buy);
+    $('main-tabs').classList.toggle('sell', !buy);
     $('tab-buy').setAttribute('aria-selected', String(buy));
     $('tab-sell').setAttribute('aria-selected', String(!buy));
 }
@@ -72,28 +73,54 @@ function showTab(which) {
 /* ---------- cards ---------- */
 function actionBar(listing) {
     const bar = el('div', 'post-actions');
-    const mine = currentUser && listing.sellerUid === currentUser.uid;
-    bar.append(btn('Details', '', () => openDetails(listing)));
-    bar.append(btn('Message', '', () => openChatForListing(listing)));
-    bar.append(btn(`Comment ${listing.commentCount || 0}`, '', () => openDetails(listing, true)));
-    const mineType = myReactions.get(listing.id);
-    const react = btn(`${mineType ? REACTION_LABELS[mineType] : '👍 Like'} ${listing.reactionCount || 0}`,
-        mineType ? 'reacted' : '', () => togglePicker(listing, bar));
-    bar.append(react);
-    if (mine) react.title = 'Your post';
+    bar.append(btn('📖 Details', '', () => openDetails(listing)));
+    bar.append(btn('💬 Message', '', () => openChatForListing(listing)));
+    bar.append(reactionWrap(listing));
     return bar;
 }
-function togglePicker(listing, bar) {
-    const old = bar.parentElement.querySelector('.reaction-picker');
-    if (old) { old.remove(); return; }
+function reactionWrap(listing) {
+    const wrap = el('div', 'react-wrap');
+    const mineType = myReactions.get(listing.id);
+    const label = mineType ? REACTION_LABELS[mineType].split(' ')[1] : 'Like';
+    const button = el('button', `react-btn${mineType ? ` r-${mineType}` : ''}`);
+    button.type = 'button';
+    const icon = el('span', 'ric', mineType ? REACTION_EMOJI[mineType] : '👍');
+    button.append(icon, document.createTextNode(` ${label} ${listing.reactionCount || 0}`));
+    button.setAttribute('aria-label', 'React to this post. Hover or long-press for more reactions.');
     const picker = el('div', 'reaction-picker');
     REACTIONS.forEach((type) => {
-        picker.append(btn(REACTION_LABELS[type], '', async () => {
-            picker.remove();
+        const b = el('button', '', REACTION_EMOJI[type]);
+        b.type = 'button';
+        b.dataset.l = REACTION_LABELS[type].split(' ')[1];
+        b.title = b.dataset.l;
+        b.setAttribute('aria-label', `React ${b.dataset.l}`);
+        b.addEventListener('click', async (event) => {
+            event.stopPropagation();
+            wrap.classList.remove('open');
+            wrap.classList.add('pop');
             await setReaction(listing, type);
-        }));
+        });
+        picker.append(b);
     });
-    bar.after(picker);
+    wrap.append(button, picker);
+    // Facebook-style: hover (PC) or long-press (mobile) opens the picker;
+    // a plain tap toggles Like, tapping again removes the reaction.
+    wrap.addEventListener('mouseenter', () => wrap.classList.add('open'));
+    wrap.addEventListener('mouseleave', () => wrap.classList.remove('open'));
+    let pressTimer = null;
+    button.addEventListener('touchstart', () => {
+        pressTimer = setTimeout(() => { wrap.classList.add('open'); wrap.dataset.held = '1'; }, 350);
+    }, { passive: true });
+    button.addEventListener('touchend', () => clearTimeout(pressTimer));
+    document.addEventListener('touchstart', (event) => {
+        if (!wrap.contains(event.target)) wrap.classList.remove('open');
+    }, { passive: true });
+    button.addEventListener('click', async () => {
+        if (wrap.dataset.held) { wrap.dataset.held = ''; return; }
+        wrap.classList.add('pop');
+        await setReaction(listing, myReactions.get(listing.id) || 'like');
+    });
+    return wrap;
 }
 async function setReaction(listing, tapped) {
     if (!currentUser) { await signIn(); return; }
@@ -204,9 +231,9 @@ async function rateSeller(listing, stars, buttons) {
     }
 }
 
-/* ---------- details + comments ---------- */
-async function openDetails(listing, focusComments = false) {
-    detailsListing = listing; replyParentId = null;
+/* ---------- details ---------- */
+async function openDetails(listing) {
+    detailsListing = listing;
     $('details-title').textContent = listing.title || 'Book details';
     const body = $('details-body');
     body.replaceChildren(el('p', 'meta', 'Loading…'));
@@ -251,103 +278,18 @@ async function openDetails(listing, focusComments = false) {
     body.append(actionsHost);
     renderDetailsActions();
     const extra = el('div', 'actions'); extra.style.display = 'flex'; extra.style.gap = '.5rem'; extra.style.margin = '.6rem 0';
-    extra.append(btn('Contact on WhatsApp', 'btn small light', (b) => contactSeller(listing, b)));
+    extra.append(btn('💬 Message Seller', 'btn gold', () => openChatForListing(listing)));
     extra.append(btn('Report', 'btn small light', (b) => reportTarget({ listingId: listing.id, type: 'post' }, b)));
     body.append(extra);
-    body.append(el('p', 'meta', 'Stay safe: meet in a public place, check the book, never pay in advance.'));
-    const commentsHead = el('h3', '', 'Comments'); commentsHead.style.marginTop = '1rem';
-    const commentsBox = el('div'); commentsBox.id = 'comments-box';
-    body.append(commentsHead, commentsBox);
-    await loadComments(listing, commentsBox);
-    if (focusComments) commentsHead.scrollIntoView({ behavior: 'smooth' });
+    const rule = el('div', 'rule-note');
+    rule.append(el('strong', '', '💬 Chat only inside Road To CA'));
+    rule.append(document.createTextNode('Sharing mobile number, Facebook ID, WhatsApp, Telegram, email or any other contact is not allowed. Keep all talk in Message, meet in a public place and check the book before paying.'));
+    body.append(rule);
 }
 function renderDetailsActions() {
     const host = $('details-actions');
     if (host && detailsListing) host.replaceChildren(actionBar(detailsListing));
 }
-async function loadComments(listing, box) {
-    box.replaceChildren(el('p', 'meta', 'Loading comments…'));
-    let comments = [];
-    try {
-        const snap = await getDocs(query(collection(db, 'bookListings', listing.id, 'comments'), limit(200)));
-        comments = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-            .sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
-    } catch (error) {
-        console.error('Comments failed.', error);
-        box.replaceChildren(el('p', 'meta', 'Comments could not be loaded yet. The updated security rules may not be published.'));
-        return;
-    }
-    box.replaceChildren();
-    if (!comments.length) box.append(el('p', 'meta', 'No comments yet. Ask the seller a question.'));
-    const byId = new Map(comments.map((c) => [c.id, c]));
-    comments.forEach((c) => {
-        const node = el('div', 'comment');
-        if (c.parentId && byId.has(c.parentId)) node.style.marginLeft = '1.2rem';
-        node.append(el('strong', '', `${c.authorName || 'Student'}${c.authorUid === listing.sellerUid ? ' (seller)' : ''}: `));
-        node.append(document.createTextNode(c.text || ''));
-        const meta = el('div', 'meta');
-        meta.append(btn('Reply', '', () => {
-            replyParentId = c.id;
-            const input = $('comment-input');
-            if (input) { input.placeholder = `Reply to ${c.authorName || 'student'}…`; input.focus(); }
-        }));
-        meta.append(btn('Report', '', (b) => reportTarget({ listingId: listing.id, type: 'comment', commentId: c.id }, b)));
-        if (currentUser && (c.authorUid === currentUser.uid || listing.sellerUid === currentUser.uid)) {
-            meta.append(btn('Delete', '', (b) => deleteComment(listing, c, b)));
-        }
-        node.append(meta); box.append(node);
-    });
-    const form = el('form', 'composer'); form.style.marginTop = '.7rem';
-    const input = el('input'); input.id = 'comment-input'; input.maxLength = 500;
-    input.placeholder = currentUser ? 'Write a comment…' : 'Sign in to comment';
-    const send = el('button', 'btn', 'Comment'); send.type = 'submit';
-    form.append(input, send);
-    form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        if (!currentUser) { await signIn(); return; }
-        if (!validComment(input.value)) { setStatus('Write a comment first (maximum 500 characters).', 'warn'); return; }
-        send.disabled = true;
-        try {
-            const batch = writeBatch(db);
-            const ref = doc(collection(db, 'bookListings', listing.id, 'comments'));
-            batch.set(ref, {
-                authorUid: currentUser.uid,
-                authorName: (currentUser.displayName || 'CA student').slice(0, 120),
-                text: input.value.trim(), parentId: replyParentId || null,
-                createdAt: serverTimestamp()
-            });
-            batch.update(doc(db, 'bookListings', listing.id), { commentCount: increment(1) });
-            await batch.commit();
-            listing.commentCount = (listing.commentCount || 0) + 1;
-            replyParentId = null;
-            renderAll(); renderDetailsActions();
-            await loadComments(listing, box);
-        } catch (error) {
-            console.error('Comment failed.', error);
-            setStatus('Comment could not be saved. You may be restricted, or the updated security rules are not published yet.', 'error');
-            send.disabled = false;
-        }
-    });
-    box.append(form);
-}
-async function deleteComment(listing, comment, button) {
-    if (!window.confirm('Delete this comment?')) return;
-    button.disabled = true;
-    try {
-        const batch = writeBatch(db);
-        batch.delete(doc(db, 'bookListings', listing.id, 'comments', comment.id));
-        batch.update(doc(db, 'bookListings', listing.id), { commentCount: increment(-1) });
-        await batch.commit();
-        listing.commentCount = Math.max(0, (listing.commentCount || 0) - 1);
-        renderAll(); renderDetailsActions();
-        await loadComments(listing, $('comments-box'));
-    } catch (error) {
-        console.error('Delete comment failed.', error);
-        setStatus('Comment could not be deleted. Try again.', 'error');
-        button.disabled = false;
-    }
-}
-
 /* ---------- chat ---------- */
 async function openChatForListing(listing) {
     if (!currentUser) { await signIn(); return; }
@@ -375,6 +317,8 @@ async function openChatForListing(listing) {
 function openChat(chat) {
     currentChat = chat;
     $('chat-title').textContent = `Message · ${chat.title || 'Book'}`;
+    $('chat-blocked').hidden = true;
+    $('chat-input').classList.remove('blocked-input');
     $('chat-overlay').hidden = false;
     const box = $('chat-msgs');
     box.replaceChildren(el('p', 'meta', 'Loading messages…'));
@@ -392,11 +336,53 @@ function openChat(chat) {
         (error) => { console.error('Messages failed.', error); box.replaceChildren(el('p', 'meta', 'Messages could not be loaded.')); }
     );
 }
+async function recordContactAttempt(types, context, listingId) {
+    // Returns the user's total attempt count, or null if it could not be
+    // recorded (e.g. rules not republished yet). The message/post is
+    // blocked either way; recording only feeds the admin flag list.
+    if (!currentUser) return null;
+    try {
+        const snap = await getDocs(query(collection(db, 'bookContactAttempts'),
+            where('uid', '==', currentUser.uid), limit(100)));
+        const previous = snap.size;
+        await addDoc(collection(db, 'bookContactAttempts'), {
+            uid: currentUser.uid,
+            name: (currentUser.displayName || 'CA student').slice(0, 120),
+            types, context, listingId: listingId || '',
+            createdAt: serverTimestamp()
+        });
+        return previous + 1;
+    } catch (error) {
+        console.error('Contact attempt could not be recorded.', error);
+        return null;
+    }
+}
+async function blockContactSharing(types, context, listingId, label) {
+    const total = await recordContactAttempt(types, context, listingId);
+    const state = total === null ? null : contactAttemptState(total - 1);
+    return `${label} blocked — contact sharing is not allowed (${types.join(', ')} detected). `
+        + 'Please communicate only inside Road To CA.'
+        + (state ? ` ${state.warning}` : '');
+}
 async function sendChat(event) {
     event.preventDefault();
     const input = $('chat-input');
     if (!currentChat || !currentUser || !validMessage(input.value)) return;
-    const text = input.value.trim(); input.value = '';
+    const text = input.value.trim();
+    const check = validateNoContact(text, 'Message');
+    if (!check.ok) {
+        input.classList.add('blocked-input');
+        const warn = $('chat-blocked');
+        warn.hidden = false;
+        warn.replaceChildren(el('strong', '', '⚠️ Message blocked — contact sharing is not allowed'),
+            document.createTextNode('Recording attempt…'));
+        warn.textContent = await blockContactSharing(check.types, 'chat', currentChat.listingId, 'Message');
+        input.focus();
+        return;
+    }
+    input.classList.remove('blocked-input');
+    $('chat-blocked').hidden = true;
+    input.value = '';
     try {
         const batch = writeBatch(db);
         batch.set(doc(collection(db, 'bookChats', currentChat.id, 'messages')), {
@@ -436,22 +422,7 @@ function watchInbox() {
     );
 }
 
-/* ---------- contact / report / own listing actions ---------- */
-async function contactSeller(listing, button) {
-    if (!currentUser) { await signIn(); return; }
-    if (listing.sellerUid === currentUser.uid) { setStatus('This is your own listing.', 'warn'); return; }
-    button.disabled = true;
-    try {
-        const snap = await getDoc(doc(db, 'bookContacts', listing.id));
-        const whatsapp = snap.exists() ? normaliseWhatsApp(snap.data().whatsapp) : '';
-        if (!whatsapp) { setStatus('Seller contact is unavailable for this listing.', 'warn'); return; }
-        const text = encodeURIComponent(`Hello! I saw your book "${listing.title}" (BDT ${listing.price}) on Road to CA Buy/Sell. Is it still available?`);
-        window.open(`https://wa.me/${whatsapp}?text=${text}`, '_blank', 'noopener');
-    } catch (error) {
-        console.error('Contact failed.', error);
-        setStatus('Contact could not be loaded. You may be restricted, or the updated security rules are not published yet.', 'error');
-    } finally { button.disabled = false; }
-}
+/* ---------- report / own listing actions ---------- */
 async function reportTarget(target, button) {
     if (!currentUser) { await signIn(); return; }
     const reason = window.prompt('Why are you reporting this? (e.g. fake book, bad behaviour)', '');
@@ -461,7 +432,7 @@ async function reportTarget(target, button) {
     try {
         await addDoc(collection(db, 'bookReports'), {
             listingId: target.listingId, type: target.type || 'post',
-            commentId: target.commentId || '', chatId: target.chatId || '',
+            chatId: target.chatId || '',
             reporterUid: currentUser.uid, reason: reason.trim().slice(0, 500),
             status: 'new', createdAt: serverTimestamp()
         });
@@ -504,7 +475,6 @@ async function deleteListing(listing, button) {
     try {
         const batch = writeBatch(db);
         batch.delete(doc(db, 'bookListings', listing.id));
-        batch.delete(doc(db, 'bookContacts', listing.id));
         for (let i = 0; i < 6; i += 1) batch.delete(doc(db, 'bookListings', listing.id, 'images', String(i)));
         await batch.commit();
         setStatus('Listing deleted.');
@@ -525,6 +495,9 @@ function renderAll() {
     $('listing-grid').replaceChildren(...visible.slice(0, visibleCount).map((l) => bookCard(l, 'browse')));
     $('listing-empty').hidden = visible.length > 0;
     $('listing-count').textContent = visible.length ? `${visible.length} book${visible.length === 1 ? '' : 's'} available` : '';
+    const badge = $('buy-count-badge');
+    badge.hidden = visible.length === 0;
+    badge.textContent = visible.length;
     $('load-more').hidden = visible.length <= visibleCount;
     const sold = [...soldListings].sort((a, b) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0)).slice(0, 12);
     $('sold-head').hidden = sold.length === 0;
@@ -626,8 +599,16 @@ async function submitListing(event) {
         setStatus(`You have used your ${MAX_POSTS_PER_MONTH} posts this month. You can post again next month.`, 'warn');
         return;
     }
-    const whatsapp = normaliseWhatsApp($('sell-whatsapp').value);
-    if (!whatsapp) { setStatus('Please enter a valid Bangladeshi WhatsApp number, like 01XXXXXXXXX.', 'warn'); return; }
+    const listingText = [$('sell-title').value, $('sell-author').value, $('sell-description').value].join(' ');
+    const contactCheck = validateNoContact(listingText, 'Post');
+    if (!contactCheck.ok) {
+        ['sell-title', 'sell-author', 'sell-description'].forEach((id) => {
+            $(id).classList.toggle('blocked-input', detectContactSharing($(id).value).blocked);
+        });
+        setStatus(await blockContactSharing(contactCheck.types, 'listing', '', 'Post'), 'error');
+        return;
+    }
+    ['sell-title', 'sell-author', 'sell-description'].forEach((id) => $(id).classList.remove('blocked-input'));
     const price = Math.round(Number($('sell-price').value));
     if (!Number.isFinite(price) || price < 1 || price > 100000) { setStatus('Please enter a valid price between BDT 1 and BDT 100,000.', 'warn'); return; }
     const imageCheck = validateImages(photosData.length);
@@ -670,9 +651,6 @@ async function submitListing(event) {
         });
         photosData.forEach((dataUrl, i) => {
             batch.set(doc(db, 'bookListings', listingRef.id, 'images', String(i)), { dataUrl, order: i });
-        });
-        batch.set(doc(db, 'bookContacts', listingRef.id), {
-            sellerUid: currentUser.uid, whatsapp, updatedAt: serverTimestamp()
         });
         batch.set(counterRef, {
             uid: currentUser.uid, year, month, count: count + 1, updatedAt: serverTimestamp()

@@ -334,6 +334,7 @@ async function toggleBlock(user, button) {
 // ---- Buy/Sell moderation ----
 let bookListings = [];
 let bookReports = [];
+let bookContactAttempts = [];
 
 function bookRow(listing) {
     const row = el('article', 'book-row');
@@ -355,7 +356,7 @@ function bookRow(listing) {
         `Seller: ${listing.sellerName || 'Student'}`,
         listing.imageCount ? `${listing.imageCount} photos` : '1 photo (old post)',
         listing.videoUrl ? 'Video ✓' : 'No video (old post)',
-        `${listing.commentCount || 0} comments · ${listing.reactionCount || 0} reactions`,
+        `${listing.reactionCount || 0} reactions`,
         dateLabel(listing.createdAt)
     ].filter(Boolean).join(' · ');
     main.append(title, el('div', 'meta', meta));
@@ -412,7 +413,7 @@ async function setListingStatus(listing, status, button) {
 }
 
 async function removeListing(listing, button) {
-    if (!window.confirm(`Remove "${listing.title}" permanently? This also deletes the seller contact for it.`)) return;
+    if (!window.confirm(`Remove "${listing.title}" permanently?`)) return;
     button.disabled = true;
     try {
         const { deleteDoc, writeBatch } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js');
@@ -481,6 +482,33 @@ function renderBooks() {
                 return item;
             })
         : [emptyBox('No listing reports. Good — students have not reported any book listing.')]));
+
+    const flagsBox = document.getElementById('book-contact-flags');
+    if (flagsBox) {
+        const byUser = new Map();
+        bookContactAttempts.forEach((a) => {
+            const entry = byUser.get(a.uid) || { name: a.name || 'Student', count: 0, types: new Set(), contexts: new Set(), latest: null };
+            entry.count += 1;
+            (a.types || []).forEach((t) => entry.types.add(t));
+            if (a.context) entry.contexts.add(a.context);
+            const when = toDate(a.createdAt);
+            if (when && (!entry.latest || when > entry.latest)) entry.latest = when;
+            byUser.set(a.uid, entry);
+        });
+        const flagged = [...byUser.values()].sort((a, b) => b.count - a.count);
+        flagsBox.replaceChildren(...(flagged.length
+            ? flagged.map((f) => {
+                const item = el('div', 'item');
+                const main = el('div');
+                main.append(
+                    el('div', '', `${f.count >= 3 ? '🚩 ' : ''}${f.name} — ${f.count} blocked attempt${f.count === 1 ? '' : 's'}${f.count >= 3 ? ' (flagged)' : ''}`),
+                    el('div', 'meta', `Tried: ${[...f.types].join(', ') || 'contact sharing'} · in ${[...f.contexts].join(', ') || 'chat'}${f.latest ? ` · latest ${f.latest.toLocaleDateString()}` : ''}`)
+                );
+                item.append(main);
+                return item;
+            })
+            : [emptyBox('No contact-sharing attempts. Students are keeping chat inside Road To CA.')]));
+    }
 }
 
 function renderAll() {
@@ -493,13 +521,14 @@ function renderAll() {
 
 async function loadData(version) {
     setStatus('Loading site data…');
-    const [usersResult, resultsResult, activitiesResult, feedbackResult, listingsResult, reportsResult] = await Promise.allSettled([
+    const [usersResult, resultsResult, activitiesResult, feedbackResult, listingsResult, reportsResult, attemptsResult] = await Promise.allSettled([
         getDocs(query(collection(db, 'users'), orderBy('updatedAt', 'desc'), limit(1000))),
         getDocs(query(collectionGroup(db, 'testResults'), limit(2000))),
         getDocs(query(collectionGroup(db, 'activities'), limit(2000))),
         getDocs(query(collection(db, 'feedback'), orderBy('createdAt', 'desc'), limit(500))),
         getDocs(query(collection(db, 'bookListings'), limit(500))),
-        getDocs(query(collection(db, 'bookReports'), limit(200)))
+        getDocs(query(collection(db, 'bookReports'), limit(200))),
+        getDocs(query(collection(db, 'bookContactAttempts'), limit(500)))
     ]);
     if (version !== authVersion) return;
 
@@ -523,6 +552,9 @@ async function loadData(version) {
     if (reportsResult.status === 'fulfilled') {
         bookReports = reportsResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
     } else { bookReports = []; failed.push('book reports'); }
+    if (attemptsResult.status === 'fulfilled') {
+        bookContactAttempts = attemptsResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
+    } else { bookContactAttempts = []; failed.push('contact-sharing flags'); }
 
     renderAll();
     if (failed.length) {
