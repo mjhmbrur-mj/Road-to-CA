@@ -140,6 +140,14 @@ export function nextReaction(current, tapped) {
 export function chatIdFor(listingId, buyerUid) {
     return `${listingId}_${buyerUid}`;
 }
+export function dealState(chat, uid) {
+    const buyer = !!(chat && chat.dealBuyerConfirmed);
+    const seller = !!(chat && chat.dealSellerConfirmed);
+    const done = buyer && seller;
+    const mine = chat && uid === chat.buyerUid ? buyer : seller;
+    const other = chat && uid === chat.buyerUid ? seller : buyer;
+    return { buyer, seller, done, mine, other, canConfirm: !done && !mine, waiting: !done && mine && !other };
+}
 
 /* ---- Site-only communication: no contact sharing ----
    Buyers/sellers communicate ONLY inside Road To CA. Sharing a mobile

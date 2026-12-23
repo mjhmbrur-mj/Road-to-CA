@@ -356,6 +356,22 @@ service cloud.firestore {
         && (request.resource.data.get('reactionCount', 0)
               - resource.data.get('reactionCount', 0)) in [-1, 0, 1];
 
+      // Deal Done: post becomes sold only when BOTH buyer and seller
+      // confirmed in their chat (checked atomically with getAfter).
+      allow update: if isActiveStudent()
+        && resource.data.status == 'approved'
+        && request.resource.data.status == 'sold'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'soldToUid', 'soldToName', 'soldPrice', 'soldAt', 'updatedAt'])
+        && request.resource.data.soldPrice == resource.data.price
+        && request.resource.data.soldAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/bookChats/$(listingId + '_' + request.resource.data.soldToUid)).data.dealBuyerConfirmed == true
+        && getAfter(/databases/$(database)/documents/bookChats/$(listingId + '_' + request.resource.data.soldToUid)).data.dealSellerConfirmed == true
+        && getAfter(/databases/$(database)/documents/bookChats/$(listingId + '_' + request.resource.data.soldToUid)).data.dealStatus == 'done'
+        && request.auth.uid in getAfter(/databases/$(database)/documents/bookChats/$(listingId + '_' + request.resource.data.soldToUid)).data.participants
+        && getAfter(/databases/$(database)/documents/bookChats/$(listingId + '_' + request.resource.data.soldToUid)).data.sellerUid == resource.data.sellerUid;
+
       // Owner approves, rejects or takes down listings; owner may also
       // set the featured flag in a later phase.
       allow update: if isInboxOwner()
@@ -571,7 +587,15 @@ service cloud.firestore {
 
     // Private buyer-seller chat inside the site.
     match /bookChats/{chatId} {
-      allow get, list: if isInboxOwner()
+      // A buyer may check their own thread (chatId ends with their uid)
+      // even before it exists — without this, getDoc on a new thread is
+      // denied and new buyers cannot start messaging.
+      allow get: if isInboxOwner()
+        || (request.auth != null && chatId.matches('.*_' + request.auth.uid))
+        || (request.auth != null
+          && request.auth.uid in resource.data.participants
+          && !isBlockedUser(request.auth.uid));
+      allow list: if isInboxOwner()
         || (request.auth != null
           && request.auth.uid in resource.data.participants
           && !isBlockedUser(request.auth.uid));
@@ -579,7 +603,8 @@ service cloud.firestore {
         && chatId == request.resource.data.listingId + '_' + request.auth.uid
         && request.resource.data.keys().hasOnly([
           'listingId', 'buyerUid', 'sellerUid', 'participants', 'buyerName',
-          'sellerName', 'listingTitle', 'lastMessage', 'lastSenderUid',
+          'sellerName', 'listingTitle', 'listingPrice', 'dealBuyerConfirmed',
+          'dealSellerConfirmed', 'dealStatus', 'lastMessage', 'lastSenderUid',
           'createdAt', 'lastMessageAt'])
         && request.resource.data.buyerUid == request.auth.uid
         && request.resource.data.sellerUid != request.auth.uid
@@ -589,11 +614,39 @@ service cloud.firestore {
             .data.status == 'approved'
         && get(/databases/$(database)/documents/bookListings/$(request.resource.data.listingId))
             .data.sellerUid == request.resource.data.sellerUid
+        && request.resource.data.listingPrice == get(/databases/$(database)/documents/bookListings/$(request.resource.data.listingId)).data.price
+        && request.resource.data.dealBuyerConfirmed == false
+        && request.resource.data.dealSellerConfirmed == false
+        && request.resource.data.dealStatus == 'open'
         && request.resource.data.createdAt == request.time
         && request.resource.data.lastMessageAt == request.time;
+      // Deal Done confirmation: each side confirms only their own side;
+      // status becomes done only when both have confirmed.
+      allow update: if isActiveStudent()
+        && request.auth.uid in resource.data.participants
+        && resource.data.get('dealStatus', 'open') == 'open'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['dealBuyerConfirmed', 'dealSellerConfirmed', 'dealStatus', 'dealDoneAt', 'listingPrice'])
+        && (request.auth.uid != resource.data.buyerUid
+          || request.resource.data.dealBuyerConfirmed == true)
+        && (request.auth.uid != resource.data.sellerUid
+          || request.resource.data.dealSellerConfirmed == true)
+        && (request.auth.uid == resource.data.buyerUid
+          || request.resource.data.get('dealBuyerConfirmed', false)
+            == resource.data.get('dealBuyerConfirmed', false))
+        && (request.auth.uid == resource.data.sellerUid
+          || request.resource.data.get('dealSellerConfirmed', false)
+            == resource.data.get('dealSellerConfirmed', false))
+        && (request.resource.data.dealStatus == 'open'
+          || (request.resource.data.dealStatus == 'done'
+            && request.resource.data.dealBuyerConfirmed == true
+            && request.resource.data.dealSellerConfirmed == true
+            && request.resource.data.dealDoneAt == request.time));
       allow update: if request.auth != null
         && request.auth.uid in resource.data.participants
         && !isBlockedUser(request.auth.uid)
+        && resource.data.get('dealStatus', 'open') == 'open'
+        && get(/databases/$(database)/documents/bookListings/$(resource.data.listingId)).data.status == 'approved'
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['lastMessage', 'lastSenderUid', 'lastMessageAt'])
         && request.resource.data.lastSenderUid == request.auth.uid
@@ -610,6 +663,8 @@ service cloud.firestore {
             && !isBlockedUser(request.auth.uid));
         allow create: if isActiveStudent()
           && request.auth.uid in get(/databases/$(database)/documents/bookChats/$(chatId)).data.participants
+          && get(/databases/$(database)/documents/bookChats/$(chatId)).data.get('dealStatus', 'open') == 'open'
+          && get(/databases/$(database)/documents/bookListings/$(get(/databases/$(database)/documents/bookChats/$(chatId)).data.listingId)).data.status == 'approved'
           && request.resource.data.keys().hasOnly(['senderUid', 'text', 'createdAt'])
           && request.resource.data.senderUid == request.auth.uid
           && request.resource.data.text is string
@@ -619,6 +674,27 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         allow update, delete: if isInboxOwner();
       }
+    }
+
+    // Successful sells record for the Admin Panel. Created atomically
+    // with the Deal Done batch; only the owner can read the record.
+    match /bookSales/{saleId} {
+      allow get, list: if isInboxOwner();
+      allow create: if isActiveStudent()
+        && saleId == request.resource.data.chatId
+        && request.resource.data.keys().hasOnly([
+          'listingId', 'chatId', 'title', 'sellerUid', 'sellerName',
+          'buyerUid', 'buyerName', 'price', 'soldAt'])
+        && request.resource.data.soldAt == request.time
+        && getAfter(/databases/$(database)/documents/bookChats/$(request.resource.data.chatId)).data.dealStatus == 'done'
+        && getAfter(/databases/$(database)/documents/bookChats/$(request.resource.data.chatId)).data.dealBuyerConfirmed == true
+        && getAfter(/databases/$(database)/documents/bookChats/$(request.resource.data.chatId)).data.dealSellerConfirmed == true
+        && request.auth.uid in getAfter(/databases/$(database)/documents/bookChats/$(request.resource.data.chatId)).data.participants
+        && request.resource.data.buyerUid == getAfter(/databases/$(database)/documents/bookChats/$(request.resource.data.chatId)).data.buyerUid
+        && request.resource.data.sellerUid == getAfter(/databases/$(database)/documents/bookChats/$(request.resource.data.chatId)).data.sellerUid
+        && request.resource.data.listingId == getAfter(/databases/$(database)/documents/bookChats/$(request.resource.data.chatId)).data.listingId
+        && request.resource.data.price == getAfter(/databases/$(database)/documents/bookChats/$(request.resource.data.chatId)).data.listingPrice;
+      allow update, delete: if isInboxOwner();
     }
 
 

@@ -148,7 +148,10 @@
         .field input.blocked-input,.field textarea.blocked-input{border-color:#E41E3F;background:#FFF5F6}
         .load-more{display:block;margin:1.2rem auto}
         @media(max-width:768px){.bottom-nav{display:flex}body{padding-bottom:4.6rem}}
-    </style>
+    .deal-bar{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;background:#fdf6e3;border:1px solid #e8d9a8;border-radius:12px;padding:.6rem .75rem;margin-bottom:.6rem;font-size:.88rem}
+.deal-bar.done{background:#e9f7ee;border-color:#bfe3cc}
+.deal-bar .spacer{flex:1}
+</style>
 </head>
 <body>
     <header>
@@ -342,6 +345,7 @@
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="chat-title">
             <div class="sheet-head"><h2 id="chat-title">Message</h2>
             <button class="close-x" id="chat-close" type="button" aria-label="Close chat">&times;</button></div>
+            <div class="deal-bar" id="deal-bar"></div>
             <div class="chat-msgs" id="chat-msgs"></div>
             <div class="blocked-note" id="chat-blocked" role="alert" hidden></div>
             <form class="composer" id="chat-form">

@@ -6,7 +6,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import {
     CONDITIONS, MAX_POSTS_PER_MONTH, REACTIONS, REACTION_EMOJI, REACTION_LABELS, SUBJECTS,
-    canPostThisMonth, chatIdFor, contactAttemptState, detectContactSharing,
+    canPostThisMonth, chatIdFor, dealState, contactAttemptState, detectContactSharing,
     filterSortListings, monthParts, nextReaction, parseVideoLink, postCounterId,
     postsLeftThisMonth, ratingLabel, sellerRatings, validMessage, validateImages,
     validateNoContact
@@ -199,6 +199,7 @@ function bookCard(listing, mode) {
 function rateControls(listing) {
     const wrap = el('div');
     if (!currentUser) { wrap.append(el('span', 'meta', 'Sign in to rate this seller.')); return wrap; }
+    if (listing.status === 'sold') { setStatus('This book is sold — messaging is closed.', 'warn'); return; }
     if (listing.sellerUid === currentUser.uid) { wrap.append(el('span', 'meta', 'Your book — buyers can rate you here.')); return wrap; }
     if (myRatings.has(listing.id)) { wrap.append(el('span', 'meta', 'You rated this seller. Thank you!')); return wrap; }
     wrap.append(el('span', 'meta', 'Rate seller: '));
@@ -301,6 +302,8 @@ async function openChatForListing(listing) {
                 buyerName: (currentUser.displayName || 'CA student').slice(0, 120),
                 sellerName: (listing.sellerName || 'CA student').slice(0, 120),
                 listingTitle: (listing.title || 'Book').slice(0, 140),
+                listingPrice: listing.price || 0,
+                dealBuyerConfirmed: false, dealSellerConfirmed: false, dealStatus: 'open',
                 lastMessage: '', lastSenderUid: '', createdAt: serverTimestamp(), lastMessageAt: serverTimestamp()
             });
         }
@@ -310,12 +313,75 @@ async function openChatForListing(listing) {
         setStatus('Chat could not be opened. You may be restricted, or the updated security rules are not published yet.', 'error');
     }
 }
+let unsubChatDoc = null;
+function renderDealBar(chat) {
+    const bar = $('deal-bar'); if (!bar || !currentUser) return;
+    const st = dealState(chat, currentUser.uid);
+    bar.className = `deal-bar${st.done ? ' done' : ''}`;
+    const otherName = currentUser.uid === chat.buyerUid ? (chat.sellerName || 'seller') : (chat.buyerName || 'buyer');
+    let text;
+    if (st.done) text = '✅ Deal Done — this book is sold. Messaging is closed. Buyer can rate the seller from the sold post.';
+    else if (st.waiting) text = `🤝 You marked Deal Done. Waiting for ${otherName} to confirm — the post becomes Sold when both sides confirm.`;
+    else if (st.other) text = `🤝 ${otherName} marked Deal Done. Confirm only if you received / handed over the book and payment.`;
+    else text = 'Deal finished? Both buyer and seller tap Mark Deal Done — then the post becomes Sold.';
+    const kids = [el('span', '', text), el('span', 'spacer')];
+    if (st.canConfirm) {
+        const b = btn('🤝 Mark Deal Done', 'btn small', () => markDealDone(chat, b));
+        kids.push(b);
+    } else if (st.waiting) kids.push(el('strong', '', 'Waiting for other side…'));
+    else if (st.done) kids.push(el('strong', '', 'SOLD'));
+    bar.replaceChildren(...kids);
+    const input = $('chat-input'); const form = $('chat-form');
+    if (input) { input.disabled = st.done; input.placeholder = st.done ? 'Deal done — messaging closed' : 'Write a message…'; }
+    if (form) form.querySelector('button[type=submit]').disabled = st.done;
+}
+async function markDealDone(chat, button) {
+    if (!window.confirm('Mark Deal Done? Do this only after the book and payment are exchanged. The post becomes Sold when BOTH buyer and seller confirm.')) return;
+    button.disabled = true;
+    try {
+        const snap = await getDoc(doc(db, 'bookChats', chat.id));
+        const data = { id: chat.id, ...snap.data() };
+        const isBuyer = currentUser.uid === data.buyerUid;
+        const otherConfirmed = isBuyer ? data.dealSellerConfirmed : data.dealBuyerConfirmed;
+        const batch = writeBatch(db);
+        const chatUpdate = isBuyer ? { dealBuyerConfirmed: true } : { dealSellerConfirmed: true };
+        if (!data.listingPrice) {
+            const listingSnap = await getDoc(doc(db, 'bookListings', data.listingId));
+            data.listingPrice = listingSnap.exists() ? (listingSnap.data().price || 0) : 0;
+            chatUpdate.listingPrice = data.listingPrice;
+        }
+        if (otherConfirmed) {
+            chatUpdate.dealStatus = 'done'; chatUpdate.dealDoneAt = serverTimestamp();
+            batch.update(doc(db, 'bookListings', data.listingId), {
+                status: 'sold', soldToUid: data.buyerUid, soldToName: data.buyerName || 'CA student',
+                soldPrice: data.listingPrice || 0, soldAt: serverTimestamp(), updatedAt: serverTimestamp()
+            });
+            batch.set(doc(db, 'bookSales', chat.id), {
+                listingId: data.listingId, chatId: chat.id, title: data.listingTitle || 'Book',
+                sellerUid: data.sellerUid, sellerName: data.sellerName || 'CA student',
+                buyerUid: data.buyerUid, buyerName: data.buyerName || 'CA student',
+                price: data.listingPrice || 0, soldAt: serverTimestamp()
+            });
+        }
+        batch.update(doc(db, 'bookChats', chat.id), chatUpdate);
+        await batch.commit();
+        setStatus(otherConfirmed ? '🎉 Deal Done! The post is now Sold and messaging is closed.' : 'You marked Deal Done. Waiting for the other side to confirm.');
+        if (otherConfirmed) { await loadListings(); renderAll(); }
+    } catch (error) {
+        console.error('Deal done failed.', error); button.disabled = false;
+        setStatus('Could not mark Deal Done. The updated security rules may not be published yet, or the post is already sold.', 'error');
+    }
+}
 function openChat(chat) {
     currentChat = chat;
     $('chat-title').textContent = `Message · ${chat.title || 'Book'}`;
     $('chat-blocked').hidden = true;
     $('chat-input').classList.remove('blocked-input');
     $('chat-overlay').hidden = false;
+    if (unsubChatDoc) unsubChatDoc();
+    unsubChatDoc = onSnapshot(doc(db, 'bookChats', chat.id), (snap) => {
+        if (snap.exists()) renderDealBar({ id: chat.id, ...snap.data() });
+    }, (e) => console.error('Chat state failed.', e));
     const box = $('chat-msgs');
     box.replaceChildren(el('p', 'meta', 'Loading messages…'));
     if (unsubMessages) unsubMessages();
@@ -408,7 +474,8 @@ function watchInbox() {
                 const row = el('button', 'chat-row'); row.type = 'button';
                 const left = el('span', '', `${c.listingTitle || 'Book'} — ${other || 'Student'}${c.lastMessage ? `: ${c.lastMessage}` : ''}`);
                 row.append(left);
-                if (c.lastSenderUid && c.lastSenderUid !== currentUser.uid) row.append(el('span', 'unread', 'New'));
+                if (c.dealStatus === 'done') row.append(el('span', 'unread', 'Deal Done'));
+                else if (c.lastSenderUid && c.lastSenderUid !== currentUser.uid) row.append(el('span', 'unread', 'New'));
                 row.addEventListener('click', () => openChat({ id: c.id, listingId: c.listingId, title: c.listingTitle }));
                 return row;
             }) : [el('p', 'meta', 'No chats yet. Tap Message on a book to talk to the seller.')]));

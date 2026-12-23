@@ -334,6 +334,7 @@ async function toggleBlock(user, button) {
 // ---- Buy/Sell moderation ----
 let bookListings = [];
 let bookReports = [];
+let bookSales = [];
 let bookContactAttempts = [];
 
 function bookRow(listing) {
@@ -450,6 +451,23 @@ function renderBooks() {
         ? live.map(bookRow)
         : [emptyBox('No live or sold listings yet.')]));
 
+    const salesBox = document.getElementById('book-sales');
+    if (salesBox) {
+        const sales = [...bookSales].sort((a, b) => (toDate(b.soldAt)?.getTime() || 0) - (toDate(a.soldAt)?.getTime() || 0));
+        salesBox.replaceChildren(...(sales.length
+            ? sales.map((sale) => {
+                const item = el('div', 'item');
+                const main = el('div');
+                main.append(
+                    el('div', '', `✅ ${sale.title || 'Book'} — BDT ${sale.price || 0}`),
+                    el('div', 'meta', `Seller: ${sale.sellerName || 'Student'} · Buyer: ${sale.buyerName || 'Student'} · ${dateLabel(sale.soldAt)}`)
+                );
+                item.append(main);
+                return item;
+            })
+            : [emptyBox('No successful sells yet. When buyer and seller both mark Deal Done, the sale is recorded here.')]));
+    }
+
     const reportsBox = document.getElementById('book-reports');
     const titleOf = (id) => bookListings.find((l) => l.id === id)?.title || 'Removed listing';
     reportsBox.replaceChildren(...(bookReports.length
@@ -521,14 +539,15 @@ function renderAll() {
 
 async function loadData(version) {
     setStatus('Loading site data…');
-    const [usersResult, resultsResult, activitiesResult, feedbackResult, listingsResult, reportsResult, attemptsResult] = await Promise.allSettled([
+    const [usersResult, resultsResult, activitiesResult, feedbackResult, listingsResult, reportsResult, attemptsResult, salesResult] = await Promise.allSettled([
         getDocs(query(collection(db, 'users'), orderBy('updatedAt', 'desc'), limit(1000))),
         getDocs(query(collectionGroup(db, 'testResults'), limit(2000))),
         getDocs(query(collectionGroup(db, 'activities'), limit(2000))),
         getDocs(query(collection(db, 'feedback'), orderBy('createdAt', 'desc'), limit(500))),
         getDocs(query(collection(db, 'bookListings'), limit(500))),
         getDocs(query(collection(db, 'bookReports'), limit(200))),
-        getDocs(query(collection(db, 'bookContactAttempts'), limit(500)))
+        getDocs(query(collection(db, 'bookContactAttempts'), limit(500))),
+        getDocs(query(collection(db, 'bookSales'), limit(500)))
     ]);
     if (version !== authVersion) return;
 
@@ -555,6 +574,9 @@ async function loadData(version) {
     if (attemptsResult.status === 'fulfilled') {
         bookContactAttempts = attemptsResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
     } else { bookContactAttempts = []; failed.push('contact-sharing flags'); }
+    if (salesResult.status === 'fulfilled') {
+        bookSales = salesResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
+    } else { bookSales = []; failed.push('successful sells'); }
 
     renderAll();
     if (failed.length) {
