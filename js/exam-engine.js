@@ -44,9 +44,98 @@
         };
     }
 
+    // Seeded RNG so one attempt has one stable option order, while every
+    // new attempt (retake included) gets a fresh shuffle.
+    function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+            a = (a + 0x6D2B79F5) >>> 0;
+            let t = a;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+    function shuffled(list, rand) {
+        const out = list.slice();
+        for (let i = out.length - 1; i > 0; i -= 1) {
+            const j = Math.floor(rand() * (i + 1));
+            const tmp = out[i]; out[i] = out[j]; out[j] = tmp;
+        }
+        return out;
+    }
+    // Some banks store the letter inside the option text ("A. ..."). The
+    // engine prints its own letter, so drop a stored prefix that matches
+    // the option's original position; after shuffling it would be wrong.
+    function cleanOption(text, origIndex) {
+        const s = String(text == null ? '' : text);
+        const m = s.match(/^\s*([A-Da-d])[.)]\s+/);
+        if (m && m[1].toUpperCase() === 'ABCD'[origIndex]) return s.slice(m[0].length);
+        return s;
+    }
+    // Randomise option order per attempt without touching the question
+    // bank. The mock banks store almost every correct answer as option A,
+    // so the correct option is placed at a balanced random position:
+    // across one paper the correct answers spread evenly over A-D (for a
+    // 50-question mock, 13/13/12/12 in random order) instead of clustering.
+    // "All/None of the above" is reworded to "All/None of the other
+    // options" so it stays true in any position (pinning it last would
+    // make D the correct answer far too often in chapter tests).
+    // Multi-answer questions shuffle all options. Input is never mutated.
+    function shuffleQuestions(questions, seed) {
+        const rand = mulberry32(typeof seed === 'number'
+            ? seed
+            : ((Date.now() ^ Math.floor(Math.random() * 0xFFFFFFFF)) >>> 0));
+        const prepared = questions.map((q) => {
+            const options = (q.options || []).map((o, i) => cleanOption(o, i)
+                .replace(/\ball of the above\b/i, 'All of the other options')
+                .replace(/\bnone of the above\b/i, 'None of the other options'));
+            const correct = Array.isArray(q.correct) ? q.correct.slice() : [];
+            return { q, options, correct, free: options.map((_, i) => i) };
+        });
+        // Balanced target positions for single-answer questions, grouped
+        // by how many free (non-pinned) slots they have.
+        const targets = {};
+        const groups = {};
+        prepared.forEach((p, qi) => {
+            if (p.correct.length === 1 && p.free.includes(p.correct[0])) {
+                const key = p.free.length;
+                if (!groups[key]) groups[key] = [];
+                groups[key].push(qi);
+            }
+        });
+        Object.keys(groups).forEach((key) => {
+            const slots = Number(key);
+            const offset = Math.floor(rand() * slots);
+            const deck = groups[key].map((_, i) => (i + offset) % slots);
+            shuffled(deck, rand).forEach((pos, i) => { targets[groups[key][i]] = pos; });
+        });
+        return prepared.map((p, qi) => {
+            let order;
+            if (targets[qi] !== undefined) {
+                const distractors = shuffled(p.free.filter((i) => i !== p.correct[0]), rand);
+                order = [];
+                let d = 0;
+                for (let pos = 0; pos < p.free.length; pos += 1) {
+                    order.push(pos === targets[qi] ? p.correct[0] : distractors[d++]);
+                }
+            } else {
+                order = shuffled(p.free, rand);
+            }
+            const correct = order
+                .map((orig, pos) => (p.correct.includes(orig) ? pos : -1))
+                .filter((pos) => pos >= 0)
+                .sort((a, b) => a - b);
+            return Object.assign({}, p.q, {
+                options: order.map((orig) => p.options[orig]),
+                correct: correct
+            });
+        });
+    }
+
     function startExam(opts) {
         const container = opts.container;
-        const questions = opts.questions;
+        const questions = shuffleQuestions(opts.questions, opts.shuffleSeed);
         const marks = opts.marksPerQuestion || 2;
         const total = questions.length;
         let cur = 0;
@@ -274,6 +363,7 @@
             '<ul><li>Real CA exam environment: one question at a time, timer for the whole sitting.</li>' +
             '<li>You may skip a question and return using the numbered navigation panel.</li>' +
             '<li>Flag a question to review it later. Clear my choice removes your answer.</li>' +
+            '<li>Answer options are shuffled for every attempt, so the correct answer is not always in the same position.</li>' +
             '<li>For numeric/scenario answers, type numbers without commas.</li>' +
             '<li>When time ends, the exam submits automatically.</li>' +
             '<li>After submitting, your SWOT analysis is shown on the result screen.</li></ul>' +
@@ -286,6 +376,6 @@
         if (enter) enter.addEventListener('click', begin);
     }
 
-    if (typeof window !== 'undefined') window.RoadExam = { start: startExam, scoreExam: scoreExam, attemptGate: attemptGate, PASS_MARK: PASS_MARK, ATTEMPT_LIMIT: ATTEMPT_LIMIT };
-    if (typeof module !== 'undefined' && module.exports) module.exports = { scoreExam, attemptGate, PASS_MARK, ATTEMPT_LIMIT };
+    if (typeof window !== 'undefined') window.RoadExam = { start: startExam, scoreExam: scoreExam, attemptGate: attemptGate, shuffleQuestions: shuffleQuestions, PASS_MARK: PASS_MARK, ATTEMPT_LIMIT: ATTEMPT_LIMIT };
+    if (typeof module !== 'undefined' && module.exports) module.exports = { scoreExam, attemptGate, shuffleQuestions, PASS_MARK, ATTEMPT_LIMIT };
 })();
