@@ -55,11 +55,16 @@
         let seconds = opts.durationSeconds;
         let timer = null;
         let submitted = false;
+        let navOpen = false;
         const startedAt = Date.now();
 
         container.innerHTML = '<div class="rex"><div class="rex-mobilebar"><b>' + esc(opts.shortTitle || opts.title) +
             '</b><div class="rex-timer" data-rex-mtimer>' + fmt(seconds) +
-            '</div><button type="button" data-rex-questions>Questions</button></div><div data-rex-app></div><div data-rex-modal></div></div>';
+            '</div><button type="button" data-rex-questions aria-label="Open question list">☰ Questions</button></div>' +
+            '<button type="button" class="rex-sidetab" data-rex-questions aria-label="Open question list to jump to any question">' +
+            '<span>☰ Questions</span><b data-rex-sidecount>1/' + total + '</b></button>' +
+            '<div class="rex-navbackdrop" data-rex-navbackdrop hidden></div>' +
+            '<div data-rex-app></div><div data-rex-modal></div></div>';
         const app = container.querySelector('[data-rex-app]');
         const modalBox = container.querySelector('[data-rex-modal]');
 
@@ -77,6 +82,12 @@
                 const cls = [answers[i] && answers[i].length ? 'answered' : '', flags[i] ? 'flagged' : '', i === cur ? 'current' : ''].join(' ');
                 cells += '<button type="button" class="' + cls + '" data-rex-jump="' + i + '" aria-label="Question ' + (i + 1) + '">' + (i + 1) + '</button>';
             }
+            const sideCount = container.querySelector('[data-rex-sidecount]');
+            if (sideCount) sideCount.textContent = (cur + 1) + '/' + total;
+            const sideTabEl = container.querySelector('.rex-sidetab');
+            if (sideTabEl) sideTabEl.style.visibility = navOpen ? 'hidden' : '';
+            const backdrop = container.querySelector('[data-rex-navbackdrop]');
+            if (backdrop) backdrop.hidden = !navOpen;
             const multi = q.correct.length > 1;
             app.innerHTML =
                 '<div class="rex-grid">' +
@@ -94,7 +105,8 @@
                 '<button type="button" class="rex-clear" data-rex-clear>Clear my choice</button>' +
                 '<div class="rex-navrow"><button type="button" class="rex-btn" data-rex-prev' + (cur === 0 ? ' disabled' : '') + '>← Previous</button>' +
                 '<button type="button" class="rex-btn primary" data-rex-next>' + (cur === total - 1 ? 'Finish →' : 'Next →') + '</button></div></main>' +
-                '<aside class="rex-card rex-rightbox" data-rex-right><div class="rex-examtitle">' + esc(opts.title) + '</div>' +
+                '<aside class="rex-card rex-rightbox' + (navOpen ? ' open' : '') + '" data-rex-right aria-label="Question navigation">' +
+                '<button type="button" class="rex-navclose" data-rex-navclose aria-label="Close question list">×</button><div class="rex-examtitle">' + esc(opts.title) + '</div>' +
                 '<div class="rex-timer"><small>TIME LEFT</small><span data-rex-timer>' + fmt(seconds) + '</span></div>' +
                 '<div class="rex-legend"><b>Quiz navigation</b> · Answered ' + answeredCount + '/' + total + '</div>' +
                 '<div class="rex-qgrid">' + cells + '</div>' +
@@ -124,8 +136,12 @@
             app.querySelector('[data-rex-finish]').addEventListener('click', showFinish);
             app.querySelectorAll('[data-rex-jump]').forEach((b) => b.addEventListener('click', () => {
                 cur = Number(b.getAttribute('data-rex-jump'));
+                navOpen = false;
                 render();
+                container.scrollIntoView({ block: 'start', behavior: 'smooth' });
             }));
+            const navClose = app.querySelector('[data-rex-navclose]');
+            if (navClose) navClose.addEventListener('click', () => { navOpen = false; render(); });
         }
 
         function showFinish() {
@@ -171,6 +187,11 @@
                     (q.explanation ? '<div class="rex-expl"><b>Explanation:</b> ' + esc(q.explanation) +
                         (q.reference ? '<br><small>Reference: ' + esc(q.reference) + '</small>' : '') + '</div>' : '') + '</div>';
             });
+            navOpen = false;
+            const sideTab = container.querySelector('.rex-sidetab');
+            if (sideTab) sideTab.style.display = 'none';
+            const bd = container.querySelector('[data-rex-navbackdrop]');
+            if (bd) bd.hidden = true;
             app.innerHTML = '<div class="rex-card rex-result"><h2>' + esc(opts.title) + ' — Result</h2>' +
                 '<div class="rex-score"><div><b>' + result.score + '/' + result.totalMarks + '</b>Score</div>' +
                 '<div><b>' + result.correct + '/' + total + '</b>Correct</div>' +
@@ -216,10 +237,12 @@
             }, 1000);
         }
 
-        container.querySelector('[data-rex-questions]').addEventListener('click', () => {
-            const r = app.querySelector('[data-rex-right]');
-            if (r) r.classList.toggle('open');
-        });
+        container.querySelectorAll('[data-rex-questions]').forEach((b) => b.addEventListener('click', () => {
+            navOpen = !navOpen;
+            render();
+        }));
+        const navBackdrop = container.querySelector('[data-rex-navbackdrop]');
+        if (navBackdrop) navBackdrop.addEventListener('click', () => { navOpen = false; render(); });
 
         render();
         const gate = attemptGate(opts);
