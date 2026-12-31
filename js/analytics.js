@@ -4,7 +4,7 @@
 // All writes fail silently until the updated Firestore rules are published.
 import { auth, db } from './firebase-client.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { doc, increment, serverTimestamp, setDoc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { doc, increment, serverTimestamp, setDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const CONSENT_KEY = 'rtc-city-consent'; // 'yes' | 'no'
 const SESSION_KEY = 'rtc-analytics-session';
@@ -89,9 +89,18 @@ function startAnalytics() {
         }).catch(() => {});
     }
 
+    // Writes are serialized so a later partial write can never land before
+    // the first page-view write and overwrite signed-in state.
+    // NOTE: page counters must be NESTED maps (pages: { Home: increment(1) }).
+    // A dotted key like 'pages.Home' in setDoc creates a literal field named
+    // "pages.Home", which the Firestore rules whitelist rejects — that bug
+    // silently denied every analytics write.
+    let writeQueue = Promise.resolve();
     function write(fields) {
-        const base = created ? updateDoc(ref, fields) : setDoc(ref, fields, { merge: true });
-        return base.then(() => { created = true; }).catch(() => { /* rules not published yet */ });
+        writeQueue = writeQueue.then(() => setDoc(ref, fields, { merge: true }))
+            .then(() => { created = true; })
+            .catch((err) => { console.warn('[RoadToCA analytics] write failed:', err?.code || err); });
+        return writeQueue;
     }
 
     function pageView() {
@@ -100,7 +109,7 @@ function startAnalytics() {
             lastSeenAt: serverTimestamp(),
             lastSeenAtMs: Date.now(),
             pageViews: increment(1),
-            [`pages.${page}`]: increment(1),
+            pages: { [page]: increment(1) },
             deviceType: device.deviceType,
             brand: device.brand,
             os: device.os,
@@ -108,12 +117,16 @@ function startAnalytics() {
             city: session.city || '', region: session.region || '', country: session.country || ''
         });
     }
-    pageView();
-
+    // First page view waits for auth state, so signed-in visitors are
+    // recorded as signed in (not overwritten by a guest page view).
+    let pageViewSent = false;
+    const sendPageViewOnce = () => { if (!pageViewSent) { pageViewSent = true; pageView(); } };
+    setTimeout(sendPageViewOnce, 3000); // guest fallback if auth is slow
     onAuthStateChanged(auth, (user) => {
         signedIn = Boolean(user);
         uid = user ? user.uid : '';
-        write({ signedIn, uid, lastSeenAt: serverTimestamp(), lastSeenAtMs: Date.now() });
+        if (!pageViewSent) sendPageViewOnce();
+        else write({ signedIn, uid, lastSeenAt: serverTimestamp(), lastSeenAtMs: Date.now() });
     });
 
     function collectSeconds() {
@@ -129,7 +142,7 @@ function startAnalytics() {
             const secs = pendingSeconds; pendingSeconds = 0;
             write({
                 totalSeconds: increment(secs),
-                [`pageSeconds.${page}`]: increment(secs),
+                pageSeconds: { [page]: increment(secs) },
                 lastSeenAt: serverTimestamp(), lastSeenAtMs: Date.now()
             });
         } else {

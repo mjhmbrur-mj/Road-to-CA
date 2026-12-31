@@ -319,4 +319,4 @@ document.querySelectorAll('header .profile-link, header .auth-buttons a[href="pr
 })();
 
 // Lite site analytics (owner-only statistics; IP city opt-in, IP never stored)
-import('./js/analytics.js?v=36').catch(() => {});
+import('./js/analytics.js?v=38').catch(() => {});
