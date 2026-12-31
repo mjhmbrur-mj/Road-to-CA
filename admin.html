@@ -177,9 +177,25 @@
 
 
             
+
+            <div class="section-head">
+                <h2>Previous user data</h2>
+                <span class="hint" style="color:var(--muted);font-size:.86rem">Real saved data from before visitor counting: registered users, tests, feedback and Buy/Sell. Visitor, pageview, city and device counting starts 31 Dec 2026 — previous visitor data is not available, so no backfill is invented. Period filter applies where dates exist; Lifetime includes all previous data.</span>
+            </div>
+            <div class="stats" id="previous-stats"></div>
+            <div class="grid">
+                <section class="card"><h2>Previous activity by type</h2><p class="hint">Saved actions in the selected period.</p><div id="previous-activity"></div></section>
+                <section class="card"><h2>Buy/Sell previous activity</h2><p class="hint">Listings, chats, successful sells and ratings in the selected period.</p><div id="previous-buysell"></div></section>
+            </div>
+            <section class="card" style="margin-bottom:1.1rem">
+                <h2>Per-user previous activity <span class="pill">owner only</span></h2>
+                <p class="hint">Tests, test time where duration was saved (older tests may have no duration — never estimated), feedback, Buy/Sell activity and last known active date.</p>
+                <div style="overflow-x:auto" id="previous-users"></div>
+            </section>
+
             <div class="section-head">
                 <h2>Site Analytics</h2>
-                <span class="hint" style="color:var(--muted);font-size:.86rem">Visitors, signed-in, stay time, pages, city and devices. Counting starts from publish day. City is approximate and opt-in; IP is never stored. Brand is approximate.</span>
+                <span class="hint" style="color:var(--muted);font-size:.86rem">Visitors, signed-in, stay time, pages, city and devices. Visitor, pageview, city and device counting starts 31 Dec 2026. Previous visitor data is not available and is not invented or backfilled. City is approximate and opt-in; IP is never stored. Brand is approximate.</span>
             </div>
             <div class="stats" id="analytics-stats"></div>
             <section class="card" style="margin-bottom:1.1rem">
@@ -236,6 +252,6 @@
         </section>
     </main>
 
-    <script type="module" src="js/admin.js?v=33"></script>
+    <script type="module" src="js/admin.js?v=34"></script>
 </body>
 </html>

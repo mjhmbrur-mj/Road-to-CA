@@ -341,6 +341,8 @@ let bookListings = [];
 let bookReports = [];
 let bookSales = [];
 let bookContactAttempts = [];
+let bookChats = [];
+let bookRatings = [];
 
 function bookRow(listing) {
     const row = el('article', 'book-row');
@@ -532,6 +534,90 @@ function renderBooks() {
             })
             : [emptyBox('No contact-sharing attempts. Students are keeping chat inside Road To CA.')]));
     }
+}
+
+
+function msOf(value) { const d = toDate(value); return d && !Number.isNaN(d.getTime()) ? d.getTime() : 0; }
+function renderPreviousData() {
+    const start = rangeStart(); const period = periodLabel();
+    const inP = (v) => msOf(v) >= start;
+    const rangedResults = results.filter((r) => inP(r.completedAt));
+    const rangedFeedback = feedback.filter((f) => inP(f.createdAt));
+    const rangedListings = bookListings.filter((l) => inP(l.createdAt));
+    const rangedChats = bookChats.filter((c) => inP(c.createdAt));
+    const rangedSales = bookSales.filter((x) => inP(x.soldAt));
+    const rangedRatings = bookRatings.filter((r) => inP(r.createdAt));
+    const knownSigned = new Set();
+    rangedResults.forEach((r) => r.uid && knownSigned.add(r.uid));
+    rangedFeedback.forEach((f) => f.uid && knownSigned.add(f.uid));
+    rangedListings.forEach((l) => l.sellerUid && knownSigned.add(l.sellerUid));
+    rangedChats.forEach((c) => (c.participants || []).forEach((u) => knownSigned.add(u)));
+    rangedSales.forEach((x) => { if (x.buyerUid) knownSigned.add(x.buyerUid); if (x.sellerUid) knownSigned.add(x.sellerUid); });
+    rangedRatings.forEach((r) => { if (r.buyerUid) knownSigned.add(r.buyerUid); if (r.sellerUid) knownSigned.add(r.sellerUid); });
+    users.filter((u) => inP(u.createdAt) || inP(u.updatedAt)).forEach((u) => knownSigned.add(u.id));
+    const newRegistered = users.filter((u) => inP(u.createdAt)).length;
+    const timed = rangedResults.filter((r) => Number.isFinite(r.durationSeconds) && r.durationSeconds > 0);
+    const testSeconds = timed.reduce((a, r) => a + r.durationSeconds, 0);
+    const cards = [
+        ['fa-users', 'Registered users (total)', String(users.length), `${newRegistered} joined in ${period} (where join date saved)`],
+        ['fa-right-to-bracket', 'Known signed-in users', String(knownSigned.size), `from saved activity · ${period}`],
+        ['fa-clipboard-check', 'Tests taken', String(rangedResults.length), timed.length ? `${fmtDuration(testSeconds)} test time (${timed.length} timed)` : `in ${period}`],
+        ['fa-inbox', 'Feedback', String(rangedFeedback.length), `in ${period}`],
+        ['fa-book', 'Buy/Sell listings', String(rangedListings.length), `${rangedChats.length} chats started · ${period}`],
+        ['fa-handshake', 'Successful sells', String(rangedSales.length), `${rangedRatings.length} ratings · ${period}`]
+    ];
+    document.getElementById('previous-stats').replaceChildren(...cards.map(([icon, label, value, sub]) => {
+        const card = el('article', 'stat'); const labelNode = el('span', 'label');
+        const iconNode = el('i', `fa-solid ${icon}`); iconNode.setAttribute('aria-hidden', 'true');
+        labelNode.append(iconNode, document.createTextNode(label));
+        card.append(labelNode, el('div', 'value', value), el('div', 'sub', sub)); return card;
+    }));
+    const bars = (rows) => rows.filter((r) => r.value > 0);
+    horizontalBars('previous-activity', bars([
+        { name: 'Tests taken', value: rangedResults.length, nums: String(rangedResults.length) },
+        { name: 'Feedback sent', value: rangedFeedback.length, nums: String(rangedFeedback.length) },
+        { name: 'Listings posted', value: rangedListings.length, nums: String(rangedListings.length) },
+        { name: 'Chats started', value: rangedChats.length, nums: String(rangedChats.length) },
+        { name: 'Successful sells', value: rangedSales.length, nums: String(rangedSales.length) },
+        { name: 'Ratings given', value: rangedRatings.length, nums: String(rangedRatings.length) }
+    ]), 'No previous saved activity in this period yet.');
+    horizontalBars('previous-buysell', bars([
+        { name: 'Listings posted', value: rangedListings.length, nums: String(rangedListings.length) },
+        { name: 'Chats started', value: rangedChats.length, nums: String(rangedChats.length) },
+        { name: 'Successful sells', value: rangedSales.length, nums: String(rangedSales.length) },
+        { name: 'Ratings given', value: rangedRatings.length, nums: String(rangedRatings.length) },
+        { name: 'Reports', value: bookReports.filter((r) => inP(r.createdAt)).length, nums: String(bookReports.filter((r) => inP(r.createdAt)).length) }
+    ]), 'No Buy/Sell activity in this period yet.');
+
+    const byUid = new Map();
+    const entry = (uid) => { if (!uid) return null; const e = byUid.get(uid) || { uid, tests: 0, totalPercent: 0, testSeconds: 0, timed: 0, feedback: 0, listings: 0, chats: 0, sales: 0, ratings: 0, last: 0 }; byUid.set(uid, e); return e; };
+    const touch = (e, v) => { if (e) e.last = Math.max(e.last, msOf(v)); };
+    rangedResults.forEach((r) => { const e = entry(r.uid); if (!e) return; e.tests += 1; e.totalPercent += percent(r); if (Number.isFinite(r.durationSeconds) && r.durationSeconds > 0) { e.testSeconds += r.durationSeconds; e.timed += 1; } touch(e, r.completedAt); });
+    rangedFeedback.forEach((f) => { const e = entry(f.uid); if (e) { e.feedback += 1; touch(e, f.createdAt); } });
+    rangedListings.forEach((l) => { const e = entry(l.sellerUid); if (e) { e.listings += 1; touch(e, l.createdAt); } });
+    rangedChats.forEach((c) => (c.participants || []).forEach((uid) => { const e = entry(uid); if (e) { e.chats += 1; touch(e, c.lastMessageAt || c.createdAt); } }));
+    rangedSales.forEach((x) => [x.buyerUid, x.sellerUid].forEach((uid) => { const e = entry(uid); if (e) { e.sales += 1; touch(e, x.soldAt); } }));
+    rangedRatings.forEach((r) => { const e = entry(r.buyerUid); if (e) { e.ratings += 1; touch(e, r.createdAt); } });
+    users.forEach((u) => { const e = byUid.get(u.id); if (e) touch(e, u.updatedAt); });
+    const rows = [...byUid.values()].map((e) => ({ ...e, activity: e.tests + e.feedback + e.listings + e.chats + e.sales + e.ratings }))
+        .sort((a, b) => b.activity - a.activity || b.last - a.last).slice(0, 50);
+    const box = document.getElementById('previous-users');
+    if (!rows.length) { box.replaceChildren(emptyBox('No previous per-user activity in this period yet.')); return; }
+    const table = el('table', 'analytics');
+    table.innerHTML = '<tr><th>User</th><th>Tests</th><th>Avg</th><th>Test time</th><th>Feedback</th><th>Buy/Sell</th><th>Last active</th></tr>';
+    rows.forEach((r) => {
+        const u = users.find((x) => x.id === r.uid);
+        const tr = el('tr'); const nameTd = el('td', '', u?.displayName || u?.email || 'Student');
+        if (u && (u.premium === true || (u.email || '').toLowerCase() === ADMIN_EMAIL)) { const b = el('span', 'premium-badge', 'PREMIUM'); b.title = 'Premium member'; nameTd.append(b); }
+        tr.append(nameTd, el('td', '', String(r.tests)),
+            el('td', '', r.tests ? `${Math.round(r.totalPercent / r.tests)}%` : '—'),
+            el('td', '', r.timed ? fmtDuration(r.testSeconds) : '—'),
+            el('td', '', String(r.feedback)),
+            el('td', '', `${r.listings} listings · ${r.chats} chats · ${r.sales} sells · ${r.ratings} ratings`),
+            el('td', '', r.last ? dateLabel(r.last) : '—'));
+        table.append(tr);
+    });
+    box.replaceChildren(table);
 }
 
 function fmtDuration(seconds) {
@@ -745,6 +831,7 @@ async function cleanupAnalytics(button) {
 }
 
 function renderAll() {
+    renderPreviousData();
     renderAnalytics();
     renderStats();
     renderCharts();
@@ -754,7 +841,7 @@ function renderAll() {
 
 async function loadData(version) {
     setStatus('Loading site data…');
-    const [usersResult, resultsResult, activitiesResult, feedbackResult, listingsResult, reportsResult, attemptsResult, salesResult, analyticsResult, dailyResult] = await Promise.allSettled([
+    const [usersResult, resultsResult, activitiesResult, feedbackResult, listingsResult, reportsResult, attemptsResult, salesResult, chatsResult, ratingsResult, analyticsResult, dailyResult] = await Promise.allSettled([
         getDocs(query(collection(db, 'users'), orderBy('updatedAt', 'desc'), limit(1000))),
         getDocs(query(collectionGroup(db, 'testResults'), limit(2000))),
         getDocs(query(collectionGroup(db, 'activities'), limit(2000))),
@@ -763,6 +850,8 @@ async function loadData(version) {
         getDocs(query(collection(db, 'bookReports'), limit(200))),
         getDocs(query(collection(db, 'bookContactAttempts'), limit(500))),
         getDocs(query(collection(db, 'bookSales'), limit(500))),
+        getDocs(query(collection(db, 'bookChats'), limit(500))),
+        getDocs(query(collection(db, 'bookRatings'), limit(500))),
         getDocs(query(collection(db, 'analyticsSessions'), orderBy('startedAtMs', 'desc'), limit(2000))),
         getDocs(query(collection(db, 'analyticsDaily'), orderBy('dateMs', 'desc'), limit(2000)))
     ]);
@@ -795,6 +884,12 @@ async function loadData(version) {
         bookSales = salesResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
     } else { bookSales = []; failed.push('successful sells'); }
 
+    if (chatsResult.status === 'fulfilled') {
+        bookChats = chatsResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
+    } else { bookChats = []; failed.push('book chats'); }
+    if (ratingsResult.status === 'fulfilled') {
+        bookRatings = ratingsResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
+    } else { bookRatings = []; failed.push('book ratings'); }
     if (analyticsResult.status === 'fulfilled') {
         analyticsSessions = analyticsResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
     } else { analyticsSessions = []; analyticsDaily = []; failed.push('site analytics'); }
@@ -839,7 +934,7 @@ userFilter.addEventListener('change', renderUsers);
 
 onAuthStateChanged(auth, (user) => {
     const version = ++authVersion;
-    users = []; results = []; feedback = []; bookListings = []; bookReports = []; analyticsSessions = []; analyticsDaily = [];
+    users = []; results = []; feedback = []; bookListings = []; bookReports = []; bookSales = []; bookChats = []; bookRatings = []; bookContactAttempts = []; analyticsSessions = []; analyticsDaily = [];
     if (!user) {
         gate.hidden = false;
         panel.hidden = true;
