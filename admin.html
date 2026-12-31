@@ -89,7 +89,20 @@
         .book-row .actions{display:flex;gap:.5rem;flex-wrap:wrap}
         .pill.pending{background:#FFF4D6;color:#6D5200}
         .pill.sold{background:#FDECEC;color:#8A1C1C}
-        @media(max-width:640px){.user-stats{gap:1rem}.toolbar .btn,.toolbar select{flex:1}.gate{margin-top:1rem}}
+        .premium-badge{display:inline-flex;align-items:center;margin-left:.45em;padding:.18em .55em;border-radius:999px;background:linear-gradient(135deg,#F3D27A,#D6A73A);color:#5C0A14;font-size:.58em;font-weight:900;letter-spacing:.08em;vertical-align:.18em}
+        .trend{display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:8px}
+        .trend .day{flex:1;text-align:center;font-size:.68rem;color:var(--muted);min-width:0}
+        .trend .cols{display:flex;align-items:flex-end;justify-content:center;gap:3px;height:104px}
+        .trend .colbar{width:14px;border-radius:4px 4px 0 0;background:var(--maroon);min-height:2px}
+        .trend .colbar.signed{background:var(--gold)}
+        .legend{font-size:.78rem;color:var(--muted);margin-top:.4rem}
+        .dot{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--maroon);margin:0 4px 0 10px}
+        .dot.g{background:var(--gold)}
+        .donut-wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+        table.analytics{width:100%;border-collapse:collapse;font-size:.86rem}
+        table.analytics th,table.analytics td{padding:.5rem .4rem;border-bottom:1px solid #F1E7D2;text-align:left}
+        table.analytics th{color:var(--muted);font-size:.7rem;text-transform:uppercase}
+        @media(max-width:640px){table.analytics th:nth-child(2),table.analytics td:nth-child(2),table.analytics th:nth-child(6),table.analytics td:nth-child(6){display:none}}{.user-stats{gap:1rem}.toolbar .btn,.toolbar select{flex:1}.gate{margin-top:1rem}}
     </style>
 </head>
 <body>
@@ -163,6 +176,33 @@
             </div>
 
 
+            
+            <div class="section-head">
+                <h2>Site Analytics</h2>
+                <span class="hint" style="color:var(--muted);font-size:.86rem">Visitors, signed-in, stay time, pages, city and devices. Counting starts from publish day. City is approximate and opt-in; IP is never stored. Brand is approximate.</span>
+            </div>
+            <div class="stats" id="analytics-stats"></div>
+            <section class="card" style="margin-bottom:1.1rem">
+                <h2>Visitors vs signed-in — last 7 days</h2>
+                <p class="hint">How many entered the site each day, and how many of them signed in.</p>
+                <div id="analytics-trend"></div>
+                <div class="legend"><span class="dot"></span>Visitors<span class="dot g"></span>Signed in</div>
+            </section>
+            <div class="grid">
+                <section class="card"><h2>Most clicked pages</h2><p class="hint">Page views in the selected period.</p><div id="analytics-clicked"></div></section>
+                <section class="card"><h2>Most stayed pages</h2><p class="hint">Average time students stay on each page.</p><div id="analytics-stayed"></div></section>
+                <section class="card"><h2>Desktop vs Mobile</h2><p class="hint">Device type of visitors.</p><div id="analytics-device"></div></section>
+                <section class="card"><h2>Device brand (approximate)</h2><p class="hint">Detected from browser info. MacBook/iMac shows as Mac; exact iPhone model is not available.</p><div id="analytics-brand"></div></section>
+                <section class="card"><h2>City (approximate, opt-in)</h2><p class="hint">Only with student permission. Mobile internet may show Dhaka. IP address is never stored.</p><div id="analytics-city"></div></section>
+                <section class="card"><h2>Signed-in activity</h2><p class="hint">Signed-in sessions and time in the selected period.</p><div id="analytics-signed"></div></section>
+            </div>
+            <section class="card" style="margin-bottom:1.1rem">
+                <h2>Time used by each user <span class="pill">owner only</span></h2>
+                <p class="hint">Signed-in users only. Guest visitors are counted in totals, never named. Raw sessions older than 90 days should be deleted; daily totals above are for the selected period.</p>
+                <div style="overflow-x:auto" id="analytics-users"></div>
+                <p style="margin-top:1rem"><button class="btn light small" id="analytics-cleanup" type="button">Delete sessions older than 90 days</button></p>
+            </section>
+
             <div class="section-head">
                 <h2>Buy/Sell listings</h2>
                 <span class="hint" id="book-counts" style="color:var(--muted);font-size:.86rem"></span>
@@ -196,6 +236,6 @@
         </section>
     </main>
 
-    <script type="module" src="js/admin.js?v=31"></script>
+    <script type="module" src="js/admin.js?v=32"></script>
 </body>
 </html>

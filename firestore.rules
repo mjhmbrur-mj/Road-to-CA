@@ -764,5 +764,59 @@ service cloud.firestore {
     }
 
 
+    // Lite site analytics: one doc per anonymous session. Visitors may
+    // create/update only their session counters; only owner can read.
+    // No IP address or raw user-agent field is allowed (whitelist below).
+    // City/region/country are stored only after opt-in consent in browser.
+    function validAnalytics(data) {
+      return data.keys().hasOnly([
+          'startedAtMs', 'lastSeenAt', 'lastSeenAtMs', 'pageViews', 'pages',
+          'pageSeconds', 'totalSeconds', 'deviceType', 'brand', 'os',
+          'signedIn', 'uid', 'city', 'region', 'country'])
+        && data.get('startedAtMs', 0) is number
+        && data.get('startedAtMs', 0) >= 0
+        && data.get('lastSeenAtMs', 0) is number
+        && data.get('pageViews', 0) is number
+        && data.get('pageViews', 0) >= 0
+        && data.get('pageViews', 0) <= 10000
+        && data.get('totalSeconds', 0) is number
+        && data.get('totalSeconds', 0) >= 0
+        && data.get('totalSeconds', 0) <= 604800
+        && data.get('pages', {}) is map
+        && data.get('pages', {}).size() <= 20
+        && data.get('pageSeconds', {}) is map
+        && data.get('pageSeconds', {}).size() <= 20
+        && data.get('deviceType', 'desktop') in ['mobile', 'desktop', 'tablet']
+        && data.get('brand', '') is string
+        && data.get('brand', '').size() <= 40
+        && data.get('os', '') is string
+        && data.get('os', '').size() <= 20
+        && data.get('signedIn', false) is bool
+        && data.get('uid', '') is string
+        && data.get('uid', '').size() <= 128
+        && (data.get('signedIn', false) == false
+          ? data.get('uid', '') == ''
+          : (request.auth != null && data.get('uid', '') == request.auth.uid))
+        && data.get('city', '') is string
+        && data.get('city', '').size() <= 60
+        && data.get('region', '') is string
+        && data.get('region', '').size() <= 60
+        && data.get('country', '') is string
+        && data.get('country', '').size() <= 60;
+    }
+    match /analyticsSessions/{sessionId} {
+      allow get, list: if isInboxOwner();
+      allow create: if sessionId.matches('[A-Za-z0-9_-]{8,64}')
+        && validAnalytics(request.resource.data);
+      allow update: if sessionId.matches('[A-Za-z0-9_-]{8,64}')
+        && validAnalytics(request.resource.data)
+        && request.resource.data.get('startedAtMs', resource.data.get('startedAtMs', 0))
+          == resource.data.get('startedAtMs', request.resource.data.get('startedAtMs', 0))
+        && request.resource.data.get('pageViews', 0) >= resource.data.get('pageViews', 0)
+        && request.resource.data.get('totalSeconds', 0) >= resource.data.get('totalSeconds', 0);
+      allow delete: if isInboxOwner();
+    }
+
+
   }
 }

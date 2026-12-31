@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-to-ca-site-shell-v31';
+const CACHE_NAME = 'road-to-ca-site-shell-v32';
 const APP_SHELL = [
     'index.html',
     'assurance.html',
@@ -28,6 +28,7 @@ const APP_SHELL = [
     'js/activity-tracker.js',
     'js/firebase-client.js',
     'js/feedback.js',
+    'js/analytics.js',
     'js/admin.js',
     'js/feedback-inbox.js',
     'js/dashboard-charts.js',
