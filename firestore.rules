@@ -818,5 +818,11 @@ service cloud.firestore {
     }
 
 
+    // Daily analytics aggregates archived from raw sessions older than
+    // 90 days, so 1-year and Lifetime totals stay complete. Owner only.
+    match /analyticsDaily/{dayId} {
+      allow get, list, create, update, delete: if isInboxOwner();
+    }
+
   }
 }

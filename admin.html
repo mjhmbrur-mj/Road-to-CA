@@ -132,10 +132,10 @@
                 <div class="group">
                     <label for="range-select"><strong>Period</strong></label>
                     <select id="range-select">
-                        <option value="7">Last 7 days</option>
                         <option value="30" selected>Last 30 days</option>
                         <option value="90">Last 90 days</option>
-                        <option value="0">All time</option>
+                        <option value="365">1 year</option>
+                        <option value="0">Lifetime</option>
                     </select>
                     <button class="btn light" id="refresh" type="button"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Refresh data</button>
                 </div>
@@ -183,7 +183,7 @@
             </div>
             <div class="stats" id="analytics-stats"></div>
             <section class="card" style="margin-bottom:1.1rem">
-                <h2>Visitors vs signed-in — last 7 days</h2>
+                <h2 id="analytics-trend-title">Visitors vs signed-in — last 30 days</h2>
                 <p class="hint">How many entered the site each day, and how many of them signed in.</p>
                 <div id="analytics-trend"></div>
                 <div class="legend"><span class="dot"></span>Visitors<span class="dot g"></span>Signed in</div>
@@ -198,9 +198,9 @@
             </div>
             <section class="card" style="margin-bottom:1.1rem">
                 <h2>Time used by each user <span class="pill">owner only</span></h2>
-                <p class="hint">Signed-in users only. Guest visitors are counted in totals, never named. Raw sessions older than 90 days should be deleted; daily totals above are for the selected period.</p>
+                <p class="hint">Signed-in users only. Guest visitors are counted in totals, never named. Raw sessions older than 90 days are archived into daily totals, so 1 year and Lifetime totals stay complete.</p>
                 <div style="overflow-x:auto" id="analytics-users"></div>
-                <p style="margin-top:1rem"><button class="btn light small" id="analytics-cleanup" type="button">Delete sessions older than 90 days</button></p>
+                <p style="margin-top:1rem"><button class="btn light small" id="analytics-cleanup" type="button">Archive sessions older than 90 days into daily totals</button></p>
             </section>
 
             <div class="section-head">
@@ -236,6 +236,6 @@
         </section>
     </main>
 
-    <script type="module" src="js/admin.js?v=32"></script>
+    <script type="module" src="js/admin.js?v=33"></script>
 </body>
 </html>

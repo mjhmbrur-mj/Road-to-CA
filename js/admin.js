@@ -1,6 +1,6 @@
 import { auth, db, googleProvider } from './firebase-client.js';
 import { browserLocalPersistence, onAuthStateChanged, setPersistence, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { collection, collectionGroup, deleteDoc, doc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { collection, collectionGroup, deleteDoc, doc, getDocs, increment, limit, orderBy, query, serverTimestamp, setDoc, updateDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const ADMIN_EMAIL = 'mjhmbrur@gmail.com';
 
@@ -19,6 +19,7 @@ let users = [];
 let results = [];
 let feedback = [];
 let analyticsSessions = [];
+let analyticsDaily = [];
 let authVersion = 0;
 
 function setStatus(message = '', kind = '') {
@@ -63,6 +64,9 @@ function rangeStart() {
     return days > 0 ? Date.now() - days * 24 * 60 * 60 * 1000 : 0;
 }
 
+function periodLabel() {
+    return { '30': 'last 30 days', '90': 'last 90 days', '365': 'last 1 year', '0': 'lifetime' }[rangeSelect.value] || 'selected period';
+}
 function inRange(value) {
     const date = toDate(value);
     return date && date.getTime() >= rangeStart();
@@ -77,7 +81,7 @@ function renderStats() {
         ? Math.round(rangedResults.reduce((sum, r) => sum + percent(r), 0) / rangedResults.length)
         : null;
     const newFeedback = feedback.filter((f) => f.status === 'new').length;
-    const period = rangeSelect.value === '0' ? 'all time' : `last ${rangeSelect.value} days`;
+    const period = periodLabel();
 
     const cards = [
         ['fa-users', 'Registered users', String(users.length), `${activeUsers} active in ${period}`],
@@ -540,18 +544,28 @@ function fmtDuration(seconds) {
 function rangedSessions() {
     return analyticsSessions.filter((x) => (x.startedAtMs || 0) >= rangeStart());
 }
+function rangedDaily() {
+    return analyticsDaily.filter((x) => (x.dateMs || 0) >= rangeStart());
+}
 function renderAnalytics() {
     const sessions = rangedSessions();
+    const daily = rangedDaily();
     const signed = sessions.filter((x) => x.signedIn);
-    const pageViews = sessions.reduce((a, x) => a + (x.pageViews || 0), 0);
-    const totalSeconds = sessions.reduce((a, x) => a + (x.totalSeconds || 0), 0);
-    const avgStay = sessions.length ? totalSeconds / sessions.length : 0;
-    const period = rangeSelect.value === '0' ? 'all time' : `last ${rangeSelect.value} days`;
+    const visitorsTotal = sessions.length + daily.reduce((a, x) => a + (x.visitors || 0), 0);
+    const signedTotal = signed.length + daily.reduce((a, x) => a + (x.signed || 0), 0);
+    const signedSeconds = signed.reduce((a, x) => a + (x.totalSeconds || 0), 0)
+        + daily.reduce((a, x) => a + (x.signedSeconds || 0), 0);
+    const pageViews = sessions.reduce((a, x) => a + (x.pageViews || 0), 0)
+        + daily.reduce((a, x) => a + (x.pageViews || 0), 0);
+    const totalSeconds = sessions.reduce((a, x) => a + (x.totalSeconds || 0), 0)
+        + daily.reduce((a, x) => a + (x.totalSeconds || 0), 0);
+    const avgStay = visitorsTotal ? totalSeconds / visitorsTotal : 0;
+    const period = periodLabel();
     const cards = [
-        ['fa-users', 'Visitors entered', String(sessions.length), `unique sessions · ${period}`],
-        ['fa-right-to-bracket', 'Signed in', String(signed.length), sessions.length ? `${Math.round(signed.length / sessions.length * 100)}% of visitors` : 'no visitors yet'],
-        ['fa-clock', 'Average stay', sessions.length ? fmtDuration(avgStay) : '—', 'per session'],
-        ['fa-file-lines', 'Page views', String(pageViews), sessions.length ? `${(pageViews / sessions.length).toFixed(1)} pages / session` : 'counting starts after publish']
+        ['fa-users', 'Visitors entered', String(visitorsTotal), `unique sessions · ${period}`],
+        ['fa-right-to-bracket', 'Signed in', String(signedTotal), visitorsTotal ? `${Math.round(signedTotal / visitorsTotal * 100)}% of visitors` : 'no visitors yet'],
+        ['fa-clock', 'Average stay', visitorsTotal ? fmtDuration(avgStay) : '—', 'per session'],
+        ['fa-file-lines', 'Page views', String(pageViews), visitorsTotal ? `${(pageViews / visitorsTotal).toFixed(1)} pages / session` : 'counting starts after publish']
     ];
     document.getElementById('analytics-stats').replaceChildren(...cards.map(([icon, label, value, sub]) => {
         const card = el('article', 'stat');
@@ -562,27 +576,38 @@ function renderAnalytics() {
         return card;
     }));
 
-    // 7-day trend (always last 7 days)
+    // Trend buckets follow the selected period
     const trendBox = document.getElementById('analytics-trend');
-    const days = [];
+    document.getElementById('analytics-trend-title').textContent =
+        `Visitors vs signed-in — ${periodLabel()}`;
+    const daysValue = Number(rangeSelect.value);
+    const bucketMs = daysValue === 30 ? 86400000 : daysValue === 90 ? 7 * 86400000 : 30 * 86400000;
+    const bucketCount = daysValue === 30 ? 30 : daysValue === 90 ? 13 : daysValue === 365 ? 12 : 24;
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    for (let i = 6; i >= 0; i -= 1) days.push({ day: new Date(today.getTime() - i * 86400000), visitors: 0, signed: 0 });
-    analyticsSessions.forEach((x) => {
-        const d = new Date(x.startedAtMs || 0); d.setHours(0, 0, 0, 0);
-        const m = days.find((y) => y.day.getTime() === d.getTime());
-        if (m) { m.visitors += 1; if (x.signedIn) m.signed += 1; }
-    });
-    if (!days.some((d) => d.visitors)) trendBox.replaceChildren(emptyBox('No visitors counted yet. Counting starts after this feature and the updated rules are published.'));
+    const buckets = [];
+    for (let i = bucketCount - 1; i >= 0; i -= 1) {
+        buckets.push({ start: today.getTime() - i * bucketMs, visitors: 0, signed: 0 });
+    }
+    const addTrend = (ms, visitors, signedCount) => {
+        if (!ms || ms < buckets[0].start) return;
+        const idx = Math.min(bucketCount - 1, Math.floor((ms - buckets[0].start) / bucketMs));
+        buckets[idx].visitors += visitors; buckets[idx].signed += signedCount;
+    };
+    sessions.forEach((x) => addTrend(x.startedAtMs, 1, x.signedIn ? 1 : 0));
+    daily.forEach((x) => addTrend(x.dateMs, x.visitors || 0, x.signed || 0));
+    if (!buckets.some((d) => d.visitors)) trendBox.replaceChildren(emptyBox('No visitors counted in this period yet.'));
     else {
-        const max = Math.max(...days.map((d) => d.visitors), 1);
+        const max = Math.max(...buckets.map((d) => d.visitors), 1);
         const wrap = el('div', 'trend');
-        days.forEach((d) => {
+        buckets.forEach((d) => {
             const day = el('div', 'day');
             const cols = el('div', 'cols');
             const a = el('div', 'colbar'); a.style.height = `${Math.max(2, d.visitors / max * 100)}%`; a.title = `${d.visitors} visitors`;
             const b = el('div', 'colbar signed'); b.style.height = `${Math.max(2, d.signed / max * 100)}%`; b.title = `${d.signed} signed in`;
             cols.append(a, b);
-            day.append(cols, document.createTextNode(dayLabel(d.day)), el('br'), el('b', '', String(d.visitors)));
+            const label = bucketMs === 86400000 ? dayLabel(new Date(d.start)).split(' ')[0]
+                : new Intl.DateTimeFormat(undefined, { month: 'short', year: daysValue === 0 ? '2-digit' : undefined }).format(new Date(d.start));
+            day.append(cols, document.createTextNode(label), el('br'), el('b', '', d.visitors ? String(d.visitors) : ''));
             wrap.append(day);
         });
         trendBox.replaceChildren(wrap);
@@ -596,6 +621,11 @@ function renderAnalytics() {
             pageSessionsBy.set(k, (pageSessionsBy.get(k) || 0) + 1);
         });
     });
+    daily.forEach((x) => {
+        Object.entries(x.pages || {}).forEach(([k, v]) => pageViewsBy.set(k, (pageViewsBy.get(k) || 0) + (Number(v) || 0)));
+        Object.entries(x.pageSeconds || {}).forEach(([k, v]) => pageSecondsBy.set(k, (pageSecondsBy.get(k) || 0) + (Number(v) || 0)));
+        Object.entries(x.pageSessionCounts || {}).forEach(([k, v]) => pageSessionsBy.set(k, (pageSessionsBy.get(k) || 0) + (Number(v) || 0)));
+    });
     horizontalBars('analytics-clicked',
         [...pageViewsBy.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name, v]) => ({ name, value: v, nums: `${v} views` })),
         'No page views counted yet.');
@@ -607,8 +637,9 @@ function renderAnalytics() {
 
     const deviceCounts = { mobile: 0, desktop: 0, tablet: 0 };
     sessions.forEach((x) => { if (deviceCounts[x.deviceType] !== undefined) deviceCounts[x.deviceType] += 1; });
+    daily.forEach((x) => Object.entries(x.devices || {}).forEach(([k, v]) => { if (deviceCounts[k] !== undefined) deviceCounts[k] += Number(v) || 0; }));
     const deviceBox = document.getElementById('analytics-device');
-    if (!sessions.length) deviceBox.replaceChildren(emptyBox('No device data yet.'));
+    if (!visitorsTotal) deviceBox.replaceChildren(emptyBox('No device data yet.'));
     else {
         const total = Math.max(1, deviceCounts.mobile + deviceCounts.desktop + deviceCounts.tablet);
         const mp = Math.round(deviceCounts.mobile / total * 100), dp = Math.round(deviceCounts.desktop / total * 100);
@@ -621,18 +652,19 @@ function renderAnalytics() {
         deviceBox.replaceChildren(wrap);
     }
 
-    const countBy = (key, fallback) => {
+    const countBy = (key, fallback, dailyKey) => {
         const m = new Map();
         sessions.forEach((x) => { const k = x[key] || fallback; m.set(k, (m.get(k) || 0) + 1); });
+        daily.forEach((x) => Object.entries(x[dailyKey] || {}).forEach(([k, v]) => m.set(k, (m.get(k) || 0) + (Number(v) || 0))));
         return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
             .map(([name, v]) => ({ name, value: v, nums: String(v) }));
     };
-    horizontalBars('analytics-brand', countBy('brand', 'Other'), 'No brand data yet.');
-    horizontalBars('analytics-city', countBy('city', 'Unknown / no permission'), 'No city data yet.');
+    horizontalBars('analytics-brand', countBy('brand', 'Other', 'brands'), 'No brand data yet.');
+    horizontalBars('analytics-city', countBy('city', 'Unknown / no permission', 'cities'), 'No city data yet.');
     horizontalBars('analytics-signed', [
-        { name: 'Signed-in sessions', value: signed.length, nums: String(signed.length) },
-        { name: 'Guest sessions', value: sessions.length - signed.length, nums: String(sessions.length - signed.length) },
-        { name: 'Signed-in time', value: signed.length, nums: fmtDuration(signed.reduce((a, x) => a + (x.totalSeconds || 0), 0)) }
+        { name: 'Signed-in sessions', value: signedTotal, nums: String(signedTotal) },
+        { name: 'Guest sessions', value: visitorsTotal - signedTotal, nums: String(visitorsTotal - signedTotal) },
+        { name: 'Signed-in time', value: signedTotal, nums: fmtDuration(signedSeconds) }
     ].filter((r) => r.value > 0), 'No signed-in activity yet.');
 
     const byUid = new Map();
@@ -643,6 +675,12 @@ function renderAnalytics() {
         if ((x.lastSeenAtMs || 0) > e.last) { e.last = x.lastSeenAtMs || 0; e.city = x.city || e.city; e.brand = x.brand || ''; e.deviceType = x.deviceType || ''; }
         byUid.set(x.uid, e);
     });
+    daily.forEach((x) => Object.entries(x.users || {}).forEach(([uid, u]) => {
+        const e = byUid.get(uid) || { uid, sessions: 0, seconds: 0, last: 0, city: '', brand: '', deviceType: '' };
+        e.sessions += u.sessions || 0; e.seconds += u.seconds || 0;
+        if ((u.last || 0) > e.last) { e.last = u.last || 0; e.city = u.city || e.city; e.brand = u.brand || e.brand; e.deviceType = u.deviceType || e.deviceType; }
+        byUid.set(uid, e);
+    }));
     const userBox = document.getElementById('analytics-users');
     const rows = [...byUid.values()].sort((a, b) => b.seconds - a.seconds).slice(0, 50);
     if (!rows.length) userBox.replaceChildren(emptyBox('No signed-in user time yet.'));
@@ -669,14 +707,40 @@ function renderAnalytics() {
 async function cleanupAnalytics(button) {
     const cutoff = Date.now() - 90 * 86400000;
     const old = analyticsSessions.filter((x) => (x.startedAtMs || 0) < cutoff);
-    if (!old.length) { setStatus('No analytics sessions older than 90 days.'); return; }
+    if (!old.length) { setStatus('No analytics sessions older than 90 days to archive.'); return; }
     button.disabled = true;
     try {
+        const byDay = new Map();
+        old.forEach((x) => {
+            const d = new Date(x.startedAtMs || 0); d.setHours(0, 0, 0, 0);
+            const key = d.toISOString().slice(0, 10);
+            const e = byDay.get(key) || { dateMs: d.getTime(), fields: { dateMs: d.getTime() } };
+            const f = e.fields;
+            const inc = (path, n) => { if (n) f[path] = increment(n); };
+            inc('visitors', 1); inc('signed', x.signedIn ? 1 : 0);
+            inc('pageViews', x.pageViews || 0); inc('totalSeconds', x.totalSeconds || 0);
+            inc('signedSeconds', x.signedIn ? (x.totalSeconds || 0) : 0);
+            Object.entries(x.pages || {}).forEach(([k, v]) => inc(`pages.${k}`, Number(v) || 0));
+            Object.entries(x.pageSeconds || {}).forEach(([k, v]) => { inc(`pageSeconds.${k}`, Number(v) || 0); inc(`pageSessionCounts.${k}`, 1); });
+            inc(`devices.${x.deviceType || 'desktop'}`, 1);
+            inc(`brands.${x.brand || 'Other'}`, 1);
+            inc(`cities.${x.city || 'Unknown / no permission'}`, 1);
+            if (x.signedIn && x.uid) {
+                inc(`users.${x.uid}.sessions`, 1);
+                inc(`users.${x.uid}.seconds`, x.totalSeconds || 0);
+                f[`users.${x.uid}.last`] = Math.max(f[`users.${x.uid}.last`] || 0, x.lastSeenAtMs || 0);
+                f[`users.${x.uid}.city`] = x.city || '';
+                f[`users.${x.uid}.brand`] = x.brand || '';
+                f[`users.${x.uid}.deviceType`] = x.deviceType || '';
+            }
+            byDay.set(key, e);
+        });
+        for (const [key, e] of byDay) await setDoc(doc(db, 'analyticsDaily', key), e.fields, { merge: true });
         for (const x of old) await deleteDoc(doc(db, 'analyticsSessions', x.id));
         analyticsSessions = analyticsSessions.filter((x) => (x.startedAtMs || 0) >= cutoff);
-        renderAnalytics();
-        setStatus(`Deleted ${old.length} old analytics session${old.length === 1 ? '' : 's'}.`);
-    } catch (e) { console.error(e); setStatus('Could not delete old sessions. Publish the latest rules, then try again.', 'error'); }
+        await loadData(authVersion);
+        setStatus(`Archived ${old.length} old session${old.length === 1 ? '' : 's'} into daily totals. Lifetime totals are kept.`);
+    } catch (e) { console.error(e); setStatus('Could not archive old sessions. Publish the latest rules, then try again.', 'error'); }
     finally { button.disabled = false; }
 }
 
@@ -690,7 +754,7 @@ function renderAll() {
 
 async function loadData(version) {
     setStatus('Loading site data…');
-    const [usersResult, resultsResult, activitiesResult, feedbackResult, listingsResult, reportsResult, attemptsResult, salesResult, analyticsResult] = await Promise.allSettled([
+    const [usersResult, resultsResult, activitiesResult, feedbackResult, listingsResult, reportsResult, attemptsResult, salesResult, analyticsResult, dailyResult] = await Promise.allSettled([
         getDocs(query(collection(db, 'users'), orderBy('updatedAt', 'desc'), limit(1000))),
         getDocs(query(collectionGroup(db, 'testResults'), limit(2000))),
         getDocs(query(collectionGroup(db, 'activities'), limit(2000))),
@@ -699,7 +763,8 @@ async function loadData(version) {
         getDocs(query(collection(db, 'bookReports'), limit(200))),
         getDocs(query(collection(db, 'bookContactAttempts'), limit(500))),
         getDocs(query(collection(db, 'bookSales'), limit(500))),
-        getDocs(query(collection(db, 'analyticsSessions'), orderBy('startedAtMs', 'desc'), limit(2000)))
+        getDocs(query(collection(db, 'analyticsSessions'), orderBy('startedAtMs', 'desc'), limit(2000))),
+        getDocs(query(collection(db, 'analyticsDaily'), orderBy('dateMs', 'desc'), limit(2000)))
     ]);
     if (version !== authVersion) return;
 
@@ -732,7 +797,10 @@ async function loadData(version) {
 
     if (analyticsResult.status === 'fulfilled') {
         analyticsSessions = analyticsResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
-    } else { analyticsSessions = []; failed.push('site analytics'); }
+    } else { analyticsSessions = []; analyticsDaily = []; failed.push('site analytics'); }
+    if (dailyResult.status === 'fulfilled') {
+        analyticsDaily = dailyResult.value.docs.map((d) => ({ id: d.id, ...d.data() }));
+    } else { analyticsDaily = []; failed.push('analytics daily totals'); }
 
     renderAll();
     if (failed.length) {
@@ -771,7 +839,7 @@ userFilter.addEventListener('change', renderUsers);
 
 onAuthStateChanged(auth, (user) => {
     const version = ++authVersion;
-    users = []; results = []; feedback = []; bookListings = []; bookReports = []; analyticsSessions = [];
+    users = []; results = []; feedback = []; bookListings = []; bookReports = []; analyticsSessions = []; analyticsDaily = [];
     if (!user) {
         gate.hidden = false;
         panel.hidden = true;
