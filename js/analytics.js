@@ -185,8 +185,10 @@ function startAnalytics() {
         document.body.appendChild(bar);
     }
 
-    // Privacy note in footer / dashboard
-    const footer = document.querySelector('footer');
+    // Privacy note in footer / dashboard — not on test/exam pages
+    const examPages = ['assurance.html', 'assurance-mock-test.html', 'course-chapters.html', 'mock-test.html'];
+    const currentFile = (location.pathname.split('/').pop() || '').toLowerCase();
+    const footer = examPages.includes(currentFile) ? null : document.querySelector('footer');
     if (footer && !footer.querySelector('.privacy-note')) {
         const note = document.createElement('p');
         note.className = 'privacy-note';
