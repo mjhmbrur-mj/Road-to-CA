@@ -87,7 +87,7 @@ export function aggregateDashboard(activities, now = new Date()) {
         .map((t) => ({ ...t, pct: Math.round((t.correct / t.total) * 100), firm: t.total >= MIN_TOPIC_SAMPLE }))
         .sort((a, b) => a.pct - b.pct);
     const firmTopics = topics.filter((t) => t.firm);
-    const swot = {
+    const topicGroups = {
         strengths: firmTopics.filter((t) => t.pct >= 80),
         weaknesses: firmTopics.filter((t) => t.pct < 60),
         opportunities: firmTopics.filter((t) => t.pct >= 60 && t.pct < 80),
@@ -95,7 +95,7 @@ export function aggregateDashboard(activities, now = new Date()) {
         reportCount,
         smallSampleCount: topics.length - firmTopics.length
     };
-    const weakTopics = swot.weaknesses.slice(0, 5);
+    const weakTopics = topicGroups.weaknesses.slice(0, 5);
 
     // Subject strength: weighted accuracy per subject.
     const subjectMap = new Map();
@@ -161,7 +161,7 @@ export function aggregateDashboard(activities, now = new Date()) {
         best: tests ? Math.round(Math.max(...rows.map((r) => r.pct))) : null,
         trend: chronological.slice(-12).map((r) => ({ pct: Math.round(r.pct), testName: r.testName })),
         improvement,
-        topics, firmTopics, swot, weakTopics,
+        topics, firmTopics, topicGroups, weakTopics,
         subjects, chapterRows,
         streak,
         activeDays28: last28.filter((d) => d.count > 0).length,
@@ -174,12 +174,11 @@ export function aggregateDashboard(activities, now = new Date()) {
 }
 
 export function nextAction(agg) {
-    if (!agg.tests) return 'Take your first chapter test — your charts, SWOT and streak will start here.';
+    if (!agg.tests) return 'Take your first chapter test — your charts and streak will start here.';
     if (agg.weakTopics.length) {
         const w = agg.weakTopics[0];
         return `Revise “${w.topic}” (${w.pct}% — your weakest topic), then retake that chapter test.`;
     }
-    if (!agg.swot.reportCount) return 'Complete a chapter or mock test while signed in to unlock your topic SWOT report.';
     if (agg.passRate !== null && agg.passRate < 60) return 'Practise a full mock test and review every wrong answer — aim to pass the 50% mark consistently.';
     return 'Keep the streak going: one more chapter test today, then review your weakest subject.';
 }
@@ -239,12 +238,6 @@ function donut(pct, label, sub, color) {
         <p>${esc(sub)}</p></div>`;
 }
 
-function swotBox(title, topics, emptyText) {
-    const items = topics.length
-        ? `<ul>${topics.slice(0, 5).map((t) => `<li>${esc(t.topic)} <strong>${t.pct}%</strong> <span>(${t.correct}/${t.total})</span></li>`).join('')}</ul>`
-        : `<p>${esc(emptyText)}</p>`;
-    return `<div class="swot-box"><h3>${esc(title)}</h3>${items}</div>`;
-}
 
 function practiseHref(topic) {
     const m = /chapter\s*(\d+)/i.exec(topic.chapterName || '');
@@ -266,21 +259,9 @@ export function renderDashboardCharts(root, activities) {
                 ? `Your last ${agg.improvement.block} tests averaged ${agg.improvement.last}%, down from ${agg.improvement.first}% earlier. A focused revision session will help.`
                 : `Your average is steady at ${agg.improvement.last}% across your last ${agg.improvement.block} tests.`)
         : (agg.tests
-            ? 'Your preparation at a glance — progress, strengths, weak topics and what to practise next.'
+            ? 'Your preparation at a glance — progress, subject strength, weak topics and what to practise next.'
             : 'No saved tests yet — take your first test and your progress charts will appear here.');
 
-    const swotHtml = agg.swot.reportCount
-        ? `<p class="dash-sub">Combined from ${agg.swot.reportCount} saved topic report(s), separate from your Score History below. Strengths ≥80% · Weaknesses &lt;60% · Opportunities 60–79% · Risks &lt;40%.${
-            agg.swot.smallSampleCount ? ` ${agg.swot.smallSampleCount} topic(s) with fewer than ${MIN_TOPIC_SAMPLE} questions are left out so small samples do not mislead.` : ''}</p>
-           <div class="swot-grid">
-             ${swotBox('💪 Strengths', [...agg.swot.strengths].reverse(), 'No topic at 80% or above yet.')}
-             ${swotBox('🎯 Weaknesses', agg.swot.weaknesses, 'No topic below 60%. Well done!')}
-             ${swotBox('🌱 Opportunities', agg.swot.opportunities, 'No topic in the 60–79% range.')}
-             ${swotBox('⚠️ Risks to readiness', agg.swot.risks, 'No topic below 40%.')}
-           </div>`
-        : emptyState('No SWOT report yet ★ PREMIUM',
-            'Your topic SWOT is saved after a chapter or mock test with Premium access. Complete one while signed in and your strengths, weaknesses and risks will appear here.',
-            'courses.html', 'Start a chapter test');
 
     const trendHtml = agg.trend.length
         ? `<div class="dash-toggle" role="group" aria-label="Score trend chart type">
@@ -302,9 +283,9 @@ export function renderDashboardCharts(root, activities) {
     const weakHtml = agg.weakTopics.length
         ? agg.weakTopics.map((t) => barRow(t.topic, t.pct, `${t.pct}% (${t.correct}/${t.total})`, practiseHref(t))).join('')
             + '<p class="dash-note">Worst first. Tap a topic to practise that chapter test.</p>'
-        : (agg.swot.reportCount
+        : (agg.topicGroups.reportCount
             ? emptyState('No weak topics', 'No topic is below 60% in your saved reports. Keep practising to stay sharp.', 'mock-test.html', 'Try a mock test')
-            : emptyState('No topic data yet', 'Weak topics come from your saved SWOT reports after chapter or mock tests.', 'courses.html', 'Start a chapter test'));
+            : emptyState('No topic data yet', 'Weak topics appear after chapter or mock tests with topic results.', 'courses.html', 'Start a chapter test'));
 
     const chaptersHtml = agg.chapterRows.length
         ? agg.chapterRows.map((r) => (r.total
@@ -332,10 +313,6 @@ export function renderDashboardCharts(root, activities) {
       <section class="dash-insight" aria-label="Progress insight and next action">
         <p class="dash-insight-text">${esc(insight)}</p>
         <div class="dash-next"><strong>▶ Next best action</strong><p>${esc(nextAction(agg))}</p></div>
-      </section>
-      <section class="dash-section swot-prominent" aria-label="Topic SWOT analysis">
-        <h2>⭐ Topic SWOT Analysis <span class="premium-badge">PREMIUM</span></h2>
-        ${swotHtml}
       </section>
       <div class="dash-grid">
         <section class="dash-section" aria-label="Score trend"><h2>Score Trend</h2>${trendHtml}</section>

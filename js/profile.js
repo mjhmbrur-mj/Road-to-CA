@@ -1,7 +1,7 @@
 import { auth, db, googleProvider } from './firebase-client.js';
 import { browserLocalPersistence, onAuthStateChanged, setPersistence, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { createTopicReport, hasPremiumReportAccess, previewTopicReport, renderTopicReport } from './topic-analysis.js';
+import { hasPremiumReportAccess } from './topic-analysis.js';
 import { renderDashboardCharts } from './dashboard-charts.js';
 
 const DASHBOARD_CACHE_VERSION = 1;
@@ -71,25 +71,6 @@ function isValidTopicReport(report) {
             && Array.isArray(response.correctAnswers));
 }
 
-function getTopicReport(report) {
-    if (!report) return null;
-    if (isValidTopicReport(report) && Number.isInteger(report.score)) return report;
-    try {
-        return createTopicReport({
-            subjectId: report.subjectId,
-            chapterName: report.chapterName,
-            responses: report.responses.map((response) => ({
-                question: { q: response.question },
-                isCorrect: response.correct,
-                selectedAnswers: response.selectedAnswers,
-                correctAnswers: response.correctAnswers
-            }))
-        });
-    } catch (error) {
-        console.warn('Unable to migrate a saved topic report to the current format.', error);
-        return null;
-    }
-}
 
 function readCachedActivities(uid) {
     try {
@@ -216,32 +197,6 @@ function renderActivities(activities) {
         score.textContent = `${data.score}/${data.totalQuestions} · ${Math.round(percentage)}% · ${passed ? 'Pass' : 'Fail'}`;
         detail.append(title, date);
         item.append(icon, detail, score);
-        const topicReport = getTopicReport(data.topicReport);
-        if (topicReport) {
-            const premiumAccess = hasPremiumReportAccess();
-            const reportPreview = document.createElement('details');
-            reportPreview.className = 'activity-report-preview';
-            const reportSummary = document.createElement('summary');
-            reportSummary.textContent = 'SWOT analysis · Premium';
-            reportPreview.appendChild(reportSummary);
-            renderTopicReport(reportPreview, topicReport, { locked: !premiumAccess });
-            if (premiumAccess) {
-                const reportButton = document.createElement('button');
-                reportButton.className = 'activity-report-download';
-                reportButton.type = 'button';
-                reportButton.textContent = 'Preview / Download PDF';
-                reportButton.addEventListener('click', () => {
-                    try {
-                        previewTopicReport(topicReport, data.testName || data.activityName || 'Chapter test', data.completedAt);
-                    } catch (error) {
-                        console.error('Unable to download the saved topic report.', error);
-                        setStatus('This SWOT report could not be downloaded. Please refresh your dashboard and try again.', true);
-                    }
-                });
-                reportPreview.appendChild(reportButton);
-            }
-            item.appendChild(reportPreview);
-        }
         activityList.appendChild(item);
     });
 }

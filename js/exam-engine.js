@@ -227,10 +227,10 @@
         if (gate.state === 'blocked') {
             attemptsLine = '<div class="rex-warn" data-rex-attempts-blocked><b>You have used all ' + gate.limit +
                 ' attempts for this test.</b><br>Well done for practising — please revise the chapter and try a different test. ' +
-                'Your saved results and SWOT analysis are on your dashboard.</div>';
+                'Your saved results are on your dashboard.</div>';
         } else if (gate.state === 'guest') {
             attemptsLine = '<div class="rex-warn" data-rex-guest-prompt><b>Please sign in with Google</b> so your ' +
-                gate.limit + ' attempts can be counted and your result and SWOT report saved to your dashboard. ' +
+                gate.limit + ' attempts can be counted and your result saved. ' +
                 'You may continue as a guest, but the result will not be saved.</div>';
         } else if (gate.state === 'allowed') {
             attemptsLine = '<p data-rex-attempts><b>Attempts:</b> ' + gate.used + ' of ' + gate.limit +
@@ -253,7 +253,7 @@
             '<li>Flag a question to review it later. Clear my choice removes your answer.</li>' +
             '<li>For numeric/scenario answers, type numbers without commas.</li>' +
             '<li>When time ends, the exam submits automatically.</li>' +
-            '<li>After submitting, your SWOT analysis updates on your dashboard.</li></ul>' +
+            '<li>After submitting, your SWOT analysis is shown on the result screen.</li></ul>' +
             '<div class="rex-row">' +
             (opts.exitHref ? '<a class="rex-btn" href="' + esc(opts.exitHref) + '">' + (gate.state === 'blocked' ? 'Back' : 'Cancel') + '</a>' : '<button type="button" class="rex-btn" data-rex-cancel2>' + (gate.state === 'blocked' ? 'Close' : 'Cancel') + '</button>') +
             signInButton + enterButton + '</div>');
