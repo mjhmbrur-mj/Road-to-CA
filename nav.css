@@ -168,3 +168,10 @@ body.pwa-install-open { overflow: hidden; }
 header .profile-link, .floating-profile, .home-profile-link { display: none !important; }
 
 .premium-badge{display:inline-flex;align-items:center;justify-content:center;width:1.05em;height:1.05em;margin-left:.3em;border-radius:50%;background:#1d9bf0;color:#fff;font-size:.72em;font-weight:900;line-height:1;vertical-align:.08em;flex:0 0 auto}
+
+.footer-feedback-btn{display:none}
+@media (max-width:768px){
+  .feedback-launcher{display:none !important}
+  .footer-feedback-btn{display:inline-flex;align-items:center;gap:.5rem;margin:1rem;padding:.7rem 1.1rem;border:1px solid #C9A227;border-radius:999px;background:#6B0518;color:#fff;font:700 .9rem/1 'Inter',sans-serif;cursor:pointer}
+  .site-footer-feedback{background:#4A000E;text-align:center;padding:.5rem 0 5.5rem;margin-top:2rem}
+}

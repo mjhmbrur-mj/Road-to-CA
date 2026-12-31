@@ -114,6 +114,27 @@ function removeLegacyInstallLauncher() {
 removeLegacyInstallLauncher();
 new MutationObserver(removeLegacyInstallLauncher).observe(document.body, { childList: true });
 
+// Mobile: Feedback lives in the footer, not as a floating button
+// covering content / the bottom bar. Reuses the existing feedback dialog.
+(function addFooterFeedback() {
+    let footer = document.querySelector('footer');
+    if (!footer) {
+        footer = document.createElement('footer');
+        footer.className = 'site-footer-feedback';
+        document.body.appendChild(footer);
+    }
+    if (footer.querySelector('.footer-feedback-btn')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'footer-feedback-btn';
+    btn.innerHTML = '<i class="fa-solid fa-comment-dots" aria-hidden="true"></i><span>Feedback</span>';
+    btn.addEventListener('click', () => {
+        const launcher = document.getElementById('feedback-launcher');
+        if (launcher) launcher.click();
+    });
+    footer.appendChild(btn);
+})();
+
 import('./js/feedback.js').catch((error) => {
     console.error('Unable to load the feedback form.', error);
     const unavailableNotice = document.createElement('div');
