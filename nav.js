@@ -219,7 +219,7 @@ document.querySelectorAll('header .profile-link, header .auth-buttons a[href="pr
     if (!drawer || drawer.querySelector('.drawer-profile')) return;
     const profile = document.createElement('a');
     profile.href = 'profile.html';
-    profile.setAttribute('aria-label', 'Open your profile');
+    profile.setAttribute('aria-label', 'Open your dashboard');
     profile.className = 'drawer-profile';
     profile.innerHTML = `
         <span class="drawer-profile-avatar drawer-profile-initial" data-drawer-initial aria-hidden="true"><i class="fa-solid fa-user" aria-hidden="true"></i></span>
@@ -229,6 +229,7 @@ document.querySelectorAll('header .profile-link, header .auth-buttons a[href="pr
             <div class="drawer-profile-meta" data-drawer-meta>Sign in to track your progress</div>
         </div>`;
     const links = drawer.querySelector('.drawer-links');
+    if (links && !links.querySelector('a[href="profile.html"]')) { const dash=document.createElement('a'); dash.href='profile.html'; dash.dataset.page='profile'; dash.innerHTML='<i class="fa-solid fa-gauge-high" aria-hidden="true"></i>Dashboard'; if (activePage==='profile') { dash.classList.add('active'); dash.setAttribute('aria-current','page'); } links.appendChild(dash); }
     drawer.insertBefore(profile, links);
 
     const authWrap = document.createElement('div');
@@ -256,7 +257,7 @@ document.querySelectorAll('header .profile-link, header .auth-buttons a[href="pr
     function showUser(user, signOutFn, auth) {
         const name = user.displayName || 'Student';
         nameEl.textContent = name;
-        const addBadge = () => { if (!nameEl.querySelector('.premium-badge')) { const b=document.createElement('span'); b.className='premium-badge'; b.title='Premium member'; b.setAttribute('aria-label','Premium member'); b.textContent='\u2713'; nameEl.appendChild(b); } };
+        const addBadge = () => { if (!nameEl.querySelector('.premium-badge')) { const b=document.createElement('span'); b.className='premium-badge'; b.title='Premium member'; b.setAttribute('aria-label','Premium member'); b.textContent='PREMIUM'; nameEl.appendChild(b); } };
         if ((user.email || '').toLowerCase() === 'mjhmbrur@gmail.com') addBadge();
         else { Promise.all([import('./js/firebase-client.js'), import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')]).then(([{db},{doc,getDoc}]) => getDoc(doc(db,'users',user.uid))).then((snap) => { if (snap.exists() && snap.data().premium === true) addBadge(); }).catch(() => {}); }
         const last = user.metadata && user.metadata.lastSignInTime ? new Date(user.metadata.lastSignInTime) : null;

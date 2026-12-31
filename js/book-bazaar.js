@@ -18,7 +18,7 @@ const BATCH = 10;
 
 let currentUser = null;
 let myPremium = false;
-function premiumBadge() { const b = el('span', 'premium-badge', '\u2713'); b.title = 'Premium member'; b.setAttribute('aria-label', 'Premium member'); return b; }
+function premiumBadge() { const b = el('span', 'premium-badge', 'PREMIUM'); b.title = 'Premium member'; b.setAttribute('aria-label', 'Premium member'); return b; }
 async function refreshMyPremium(user) { myPremium = Boolean(user && (user.email || '').toLowerCase() === 'mjhmbrur@gmail.com'); if (user && !myPremium) { try { const snap = await getDoc(doc(db, 'users', user.uid)); myPremium = snap.exists() && snap.data().premium === true; } catch (e) { /* badge only */ } } }
 let approvedListings = [];
 let soldListings = [];

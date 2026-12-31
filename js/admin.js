@@ -269,7 +269,7 @@ function renderUsers() {
 
         const main = el('div', 'user-main');
         const nameLine = el('div', 'name', u.displayName || 'Google user');
-        if (u.premium === true || (u.email || '').toLowerCase() === ADMIN_EMAIL) { const b = el('span', 'premium-badge', '\u2713'); b.title = 'Premium member'; b.setAttribute('aria-label', 'Premium member'); nameLine.append(b); }
+        if (u.premium === true || (u.email || '').toLowerCase() === ADMIN_EMAIL) { const b = el('span', 'premium-badge', 'PREMIUM'); b.title = 'Premium member'; b.setAttribute('aria-label', 'Premium member'); nameLine.append(b); }
         nameLine.append(el('span', `pill${blocked ? ' blocked' : ''}`, blocked ? 'Blocked' : 'Active'));
         if (u.premium === true) nameLine.append(el('span', 'pill', 'Premium'));
         const metaParts = [u.email || 'No email saved', `Last active: ${dateLabel(u.updatedAt)}`];
