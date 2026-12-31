@@ -136,7 +136,9 @@ function writeCachedActivities(uid, activities) {
 }
 
 function renderAccount(user) {
-    document.getElementById('account-name').textContent = user.displayName || 'Student';
+    const accountName = document.getElementById('account-name');
+    accountName.textContent = user.displayName || 'Student';
+    if (hasPremiumReportAccess(user)) { const b=document.createElement('span'); b.className='premium-badge'; b.title='Premium member'; b.setAttribute('aria-label','Premium member'); b.textContent='\u2713'; accountName.appendChild(b); }
     document.getElementById('account-email').textContent = user.email || '';
     if (dashboardFirstName) dashboardFirstName.textContent = (user.displayName || 'student').trim().split(/\s+/)[0];
     if (user.photoURL) {
@@ -339,6 +341,12 @@ async function updateUserProfile(user) {
         const userRef = doc(db, 'users', user.uid);
         const snapshot = await getDoc(userRef);
         if (snapshot.exists() && snapshot.data().status === 'blocked') return 'blocked';
+        if (snapshot.exists() && snapshot.data().premium === true) {
+            dashboardContent.classList.add('is-premium');
+            premiumDashboardBanner.hidden = false;
+            const accountName = document.getElementById('account-name');
+            if (accountName && !accountName.querySelector('.premium-badge')) { const b=document.createElement('span'); b.className='premium-badge'; b.title='Premium member'; b.setAttribute('aria-label','Premium member'); b.textContent='\u2713'; accountName.appendChild(b); }
+        }
         const profile = {
             displayName: user.displayName || '',
             email: user.email || '',

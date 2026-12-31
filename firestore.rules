@@ -93,7 +93,7 @@ service cloud.firestore {
           .hasOnly(['displayName', 'email', 'photoURL', 'updatedAt'])
         && request.resource.data.keys().hasOnly([
           'displayName', 'email', 'photoURL', 'updatedAt', 'createdAt',
-          'status', 'blockedAt', 'blockReason'
+          'status', 'blockedAt', 'blockReason', 'premium'
         ])
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() <= 120
@@ -114,6 +114,13 @@ service cloud.firestore {
           || request.resource.data.blockedAt == request.time)
         && request.resource.data.blockReason is string
         && request.resource.data.blockReason.size() <= 200;
+
+      // Only the owner can grant or remove Premium (blue badge).
+      // Students can never set their own premium field.
+      allow update: if isInboxOwner()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['premium'])
+        && request.resource.data.premium is bool;
 
       match /testResults/{resultId} {
         allow create: if request.auth != null
@@ -238,6 +245,14 @@ service cloud.firestore {
         && !isBlockedUser(request.auth.uid);
     }
 
+    function isPremiumSelf() {
+      return request.auth != null
+        && ((request.auth.token.email_verified == true
+              && request.auth.token.email == 'mjhmbrur@gmail.com')
+          || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('premium', false) == true));
+    }
+
     function validListingFields(data) {
       return data.title is string && data.title.size() > 0 && data.title.size() <= 140
         && data.subject in [
@@ -264,7 +279,8 @@ service cloud.firestore {
         && data.get('imageCount', 1) is int
         && data.get('imageCount', 1) >= 1 && data.get('imageCount', 1) <= 6
         && data.get('commentCount', 0) is int && data.get('commentCount', 0) >= 0
-        && data.get('reactionCount', 0) is int && data.get('reactionCount', 0) >= 0;
+        && data.get('reactionCount', 0) is int && data.get('reactionCount', 0) >= 0
+        && data.get('sellerPremium', false) is bool;
     }
 
     match /bookListings/{listingId} {
@@ -283,7 +299,7 @@ service cloud.firestore {
           'title', 'subject', 'author', 'edition', 'condition', 'price',
           'negotiable', 'district', 'description', 'photoData', 'imageCount',
           'videoUrl', 'commentCount', 'reactionCount', 'postYear', 'postMonth',
-          'sellerUid', 'sellerName', 'sellerPhoto', 'status', 'featured', 'createdAt', 'updatedAt'
+          'sellerUid', 'sellerName', 'sellerPhoto', 'sellerPremium', 'status', 'featured', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
           'title', 'subject', 'author', 'edition', 'condition', 'price',
@@ -302,6 +318,7 @@ service cloud.firestore {
         && request.resource.data.postYear == request.time.year()
         && request.resource.data.postMonth == request.time.month()
         && request.resource.data.sellerUid == request.auth.uid
+        && (request.resource.data.get('sellerPremium', false) == false || isPremiumSelf())
         && request.resource.data.status == 'pending'
         && request.resource.data.featured == false
         && request.resource.data.createdAt == request.time
@@ -607,7 +624,7 @@ service cloud.firestore {
         && chatId == request.resource.data.listingId + '_' + request.auth.uid
         && request.resource.data.keys().hasOnly([
           'listingId', 'buyerUid', 'sellerUid', 'participants', 'buyerName',
-          'sellerName', 'buyerPhoto', 'sellerPhoto', 'listingTitle', 'listingPrice', 'dealBuyerConfirmed',
+          'sellerName', 'buyerPhoto', 'sellerPhoto', 'buyerPremium', 'sellerPremium', 'listingTitle', 'listingPrice', 'dealBuyerConfirmed',
           'dealSellerConfirmed', 'dealStatus', 'lastMessage', 'lastSenderUid',
           'createdAt', 'lastMessageAt'])
         && request.resource.data.buyerUid == request.auth.uid
@@ -629,6 +646,11 @@ service cloud.firestore {
         && request.resource.data.get('buyerPhoto', '').size() <= 2048
         && request.resource.data.get('sellerPhoto', '') is string
         && request.resource.data.get('sellerPhoto', '').size() <= 2048
+        && request.resource.data.get('buyerPremium', false) is bool
+        && (request.resource.data.get('buyerPremium', false) == false || isPremiumSelf())
+        && request.resource.data.get('sellerPremium', false) is bool
+        && (request.resource.data.get('sellerPremium', false) == false
+          || get(/databases/$(database)/documents/bookListings/$(request.resource.data.listingId)).data.get('sellerPremium', false) == true)
         && request.resource.data.dealBuyerConfirmed == false
         && request.resource.data.dealSellerConfirmed == false
         && request.resource.data.dealStatus == 'open'

@@ -17,6 +17,9 @@ const statusBox = $('bazaar-status');
 const BATCH = 10;
 
 let currentUser = null;
+let myPremium = false;
+function premiumBadge() { const b = el('span', 'premium-badge', '\u2713'); b.title = 'Premium member'; b.setAttribute('aria-label', 'Premium member'); return b; }
+async function refreshMyPremium(user) { myPremium = Boolean(user && (user.email || '').toLowerCase() === 'mjhmbrur@gmail.com'); if (user && !myPremium) { try { const snap = await getDoc(doc(db, 'users', user.uid)); myPremium = snap.exists() && snap.data().premium === true; } catch (e) { /* badge only */ } } }
 let approvedListings = [];
 let soldListings = [];
 let myListings = [];
@@ -96,6 +99,7 @@ function otherParty(chat) {
     return {
         name,
         photo: (iAmBuyer ? chat.sellerPhoto : chat.buyerPhoto) || '',
+        premium: iAmBuyer ? (chat.sellerPremium === true || listing?.sellerPremium === true) : chat.buyerPremium === true,
         role: iAmBuyer ? 'Seller' : 'Buyer'
     };
 }
@@ -103,7 +107,7 @@ function myChatName() { return cleanName(currentUser?.displayName); }
 function renderChatHeader(chat) {
     if (!chat) return;
     const other = otherParty(chat);
-    $('chat-title').textContent = other.name;
+    const chatTitle = $('chat-title'); chatTitle.textContent = other.name; if (other.premium) chatTitle.appendChild(premiumBadge());
     const price = Number(chat.listingPrice) > 0 ? ` · BDT ${Number(chat.listingPrice).toLocaleString('en-IN')}` : '';
     $('chat-subtitle').textContent = `${other.role} · ${chat.listingTitle || chat.title || 'Book'}${price}`;
     setAvatar($('chat-avatar'), other.name, other.photo);
@@ -128,7 +132,7 @@ function ratingText(sellerUid) {
 }
 function sellerWho(listing, metaText) {
     const who = el('span', 'who');
-    who.append(el('span', 'seller-name', cleanName(listing.sellerName)));
+    const sellerNameEl = el('span', 'seller-name', cleanName(listing.sellerName)); if (listing.sellerPremium === true) sellerNameEl.appendChild(premiumBadge()); who.append(sellerNameEl);
     const meta = el('span', 'seller-meta');
     const rate = el('span', 'rate', ratingText(listing.sellerUid));
     meta.append(document.createTextNode(metaText ? `${metaText} · ` : ''), rate);
@@ -163,7 +167,7 @@ function openSellerProfile(listing) {
     const body = $('seller-body');
     const hero = el('div', 'profile-hero');
     const av = avatarEl(name, listing.sellerPhoto); av.classList.add('large');
-    hero.append(av, el('h3', '', name),
+    const heroName = el('h3', '', name); if (listing.sellerPremium === true) heroName.appendChild(premiumBadge()); hero.append(av, heroName,
         el('p', 'meta', r && r.count
             ? `★ ${r.avg.toFixed(1)} average · ${r.count} buyer rating${r.count === 1 ? '' : 's'}`
             : 'No buyer rating yet'));
@@ -445,6 +449,8 @@ async function openChatForListing(listing) {
                 sellerName: cleanName(listing.sellerName),
                 buyerPhoto: String(currentUser.photoURL || '').slice(0, 2048),
                 sellerPhoto: String(listing.sellerPhoto || '').slice(0, 2048),
+                ...(myPremium ? { buyerPremium: true } : {}),
+                ...(listing.sellerPremium === true ? { sellerPremium: true } : {}),
                 listingTitle: (listing.title || 'Book').slice(0, 140),
                 listingPrice: Number(listing.price) || 0,
                 dealBuyerConfirmed: false, dealSellerConfirmed: false, dealStatus: 'open',
@@ -457,7 +463,8 @@ async function openChatForListing(listing) {
         openChat({ id: chatId, listingId: listing.id, title: listing.title, listingTitle: listing.title,
             listingPrice: Number(listing.price) || 0, buyerUid: currentUser.uid, sellerUid: listing.sellerUid,
             buyerName: cleanName(currentUser.displayName), sellerName: cleanName(listing.sellerName),
-            buyerPhoto: String(currentUser.photoURL || ''), sellerPhoto: String(listing.sellerPhoto || '') });
+            buyerPhoto: String(currentUser.photoURL || ''), sellerPhoto: String(listing.sellerPhoto || ''),
+            buyerPremium: myPremium, sellerPremium: listing.sellerPremium === true });
     } catch (error) {
         console.error('Chat failed.', error);
         setStatus('Chat could not be opened. Please publish the latest security rules in Firebase, then refresh and try again.', 'error');
@@ -671,7 +678,7 @@ function watchInbox() {
                 const row = el('button', 'chat-row'); row.type = 'button';
                 row.append(avatarEl(other.name, other.photo));
                 const main = el('span', 'inbox-main');
-                main.append(el('span', 'inbox-name', other.name));
+                const inboxName = el('span', 'inbox-name', other.name); if (other.premium) inboxName.appendChild(premiumBadge()); main.append(inboxName);
                 const price = Number(c.listingPrice) > 0 ? ` · BDT ${Number(c.listingPrice).toLocaleString('en-IN')}` : '';
                 main.append(el('span', 'inbox-book', `${c.listingTitle || 'Book'}${price}`));
                 const last = c.lastMessage
@@ -914,6 +921,7 @@ async function submitListing(event) {
             sellerUid: currentUser.uid,
             sellerName: cleanName(currentUser.displayName),
             sellerPhoto: String(currentUser.photoURL || '').slice(0, 2048),
+            ...(myPremium ? { sellerPremium: true } : {}),
             status: 'pending', featured: false,
             createdAt: serverTimestamp(), updatedAt: serverTimestamp()
         });
@@ -1006,6 +1014,7 @@ $('sell-photo').addEventListener('change', async (event) => {
 
 onAuthStateChanged(auth, async (user) => {
     currentUser = user;
+    await refreshMyPremium(user);
     $('auth-label').textContent = user ? `Sign out (${user.displayName || user.email || 'student'})` : 'Sign in with Google';
     $('auth-note').textContent = user
         ? 'You are signed in. You can sell books, message sellers and rate sellers.'

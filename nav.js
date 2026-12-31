@@ -235,6 +235,9 @@ document.querySelectorAll('header .profile-link, header .auth-buttons a[href="pr
     function showUser(user, signOutFn, auth) {
         const name = user.displayName || 'Student';
         nameEl.textContent = name;
+        const addBadge = () => { if (!nameEl.querySelector('.premium-badge')) { const b=document.createElement('span'); b.className='premium-badge'; b.title='Premium member'; b.setAttribute('aria-label','Premium member'); b.textContent='\u2713'; nameEl.appendChild(b); } };
+        if ((user.email || '').toLowerCase() === 'mjhmbrur@gmail.com') addBadge();
+        else { Promise.all([import('./js/firebase-client.js'), import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')]).then(([{db},{doc,getDoc}]) => getDoc(doc(db,'users',user.uid))).then((snap) => { if (snap.exists() && snap.data().premium === true) addBadge(); }).catch(() => {}); }
         const last = user.metadata && user.metadata.lastSignInTime ? new Date(user.metadata.lastSignInTime) : null;
         metaEl.textContent = last && !Number.isNaN(last.getTime())
             ? 'Last login ' + last.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })

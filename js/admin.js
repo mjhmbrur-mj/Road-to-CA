@@ -269,7 +269,9 @@ function renderUsers() {
 
         const main = el('div', 'user-main');
         const nameLine = el('div', 'name', u.displayName || 'Google user');
+        if (u.premium === true || (u.email || '').toLowerCase() === ADMIN_EMAIL) { const b = el('span', 'premium-badge', '\u2713'); b.title = 'Premium member'; b.setAttribute('aria-label', 'Premium member'); nameLine.append(b); }
         nameLine.append(el('span', `pill${blocked ? ' blocked' : ''}`, blocked ? 'Blocked' : 'Active'));
+        if (u.premium === true) nameLine.append(el('span', 'pill', 'Premium'));
         const metaParts = [u.email || 'No email saved', `Last active: ${dateLabel(u.updatedAt)}`];
         if (u.createdAt) metaParts.push(`Joined: ${dateLabel(u.createdAt)}`);
         if (blocked && u.blockReason) metaParts.push(`Reason: ${u.blockReason}`);
@@ -290,6 +292,10 @@ function renderUsers() {
         if ((u.email || '').toLowerCase() === ADMIN_EMAIL) {
             card.append(el('span', 'meta', 'Owner account'));
         } else {
+            const premiumButton = el('button', 'btn small light', u.premium === true ? 'Remove Premium' : 'Make Premium');
+            premiumButton.type = 'button';
+            premiumButton.addEventListener('click', () => togglePremium(u, premiumButton));
+            card.append(premiumButton);
             const button = el('button', `btn small ${blocked ? 'light' : 'danger'}`,
                 blocked ? 'Unblock user' : 'Block user');
             button.type = 'button';
@@ -298,6 +304,25 @@ function renderUsers() {
         }
         return card;
     }));
+}
+
+async function togglePremium(user, button) {
+    const makePremium = user.premium !== true;
+    const name = user.displayName || user.email || 'this user';
+    if (!window.confirm(makePremium ? `Make ${name} a Premium member? They will get the blue badge.` : `Remove Premium from ${name}?`)) return;
+    button.disabled = true;
+    try {
+        await updateDoc(doc(db, 'users', user.id), { premium: makePremium });
+        user.premium = makePremium;
+        renderUsers();
+        setStatus(makePremium ? `${name} is now a Premium member with blue badge.` : `Premium removed from ${name}.`);
+    } catch (error) {
+        console.error('Unable to update premium status.', error);
+        button.disabled = false;
+        setStatus(error.code === 'permission-denied'
+            ? 'Could not update Premium. Publish the latest Firestore security rules first.'
+            : 'Could not update Premium. Check your connection and try again.', 'error');
+    }
 }
 
 async function toggleBlock(user, button) {
