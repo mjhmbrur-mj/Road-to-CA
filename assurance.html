@@ -12,8 +12,8 @@
     <title>Assurance — Road to CA</title>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="nav.css?v=28">
-    <link rel="stylesheet" href="exam.css?v=24">
+    <link rel="stylesheet" href="nav.css?v=29">
+    <link rel="stylesheet" href="exam.css?v=29">
     
     <style>
         :root {
@@ -211,7 +211,7 @@
                 <ul style="list-style: disc; margin: 0.4rem 0 0 1rem;">
                     <li><a href="syllabus.html" style="color: inherit; text-underline-offset: 3px;">ICAB Syllabus 2026</a></li>
                     <li><a href="#mobile-app" data-mobile-app style="color: inherit; text-underline-offset: 3px;">Get Mobile App</a></li>
-                    <li><a href="https://www.linkedin.com/in/md-junaed-hossen-mizi-bd/" target="_blank" rel="noopener noreferrer" style="color: inherit; text-underline-offset: 3px;">Developer Profile</a></li>
+                    <li><a href="https://mdjunaed.blogspot.com/" target="_blank" rel="noopener noreferrer" style="color: inherit; text-underline-offset: 3px;">Developer Profile</a></li>
                     <li><a href="https://www.linkedin.com/company/road-to-ca/" target="_blank" rel="noopener noreferrer" style="color: inherit; text-underline-offset: 3px;"><i class="fa-brands fa-linkedin linkedin-icon" aria-hidden="true"></i> Road to CA on LinkedIn</a></li>
                 </ul>
             </nav>
@@ -1820,11 +1820,10 @@
             const totalMarks = currentQuestionsList.length * examSettings.marksPerQuestion;
             document.getElementById("modalSubtitle").innerText = `Test You — Real CA Exam Environment (${currentQuestionsList.length} MCQs · ${totalMarks} marks · ${examSettings.marksPerQuestion} mark(s) each)`;
             document.getElementById("modalOverlay").style.display = "flex";
-            let attemptsLabel = 'Sign in with Google to track attempts and save your SWOT report.';
+            let attemptStatus = { signedIn: false, used: null };
             try {
-                const { countQuizAttempts } = await import('./js/activity-tracker.js');
-                const used = await countQuizAttempts(currentActivityName);
-                if (used !== null) attemptsLabel = `${used} attempt(s) already taken · ${Math.max(0, 5 - used)} of 5 remaining`;
+                const { getAttemptStatus } = await import('./js/activity-tracker.js');
+                attemptStatus = await getAttemptStatus(currentActivityName);
             } catch (error) { console.error('Unable to load attempt count.', error); }
             window.RoadExam.start({
                 container: document.getElementById("modalBody"),
@@ -1840,7 +1839,9 @@
                 })),
                 durationSeconds: examSettings.durationSeconds,
                 marksPerQuestion: examSettings.marksPerQuestion,
-                attemptsLabel,
+                attemptsUsed: attemptStatus.used,
+                signedIn: attemptStatus.signedIn,
+                signInHref: 'profile.html',
                 exitLabel: 'Exit Test',
                 onExit: closeModal,
                 onRetake: () => openTestMode(chIndex),
@@ -1869,6 +1870,7 @@
                         activityName: currentActivityName,
                         score: result.score,
                         totalQuestions: result.totalMarks,
+                        durationSeconds: result.timeTakenSeconds,
                         ...(topicReport && premiumReportAccess ? { topicReport } : {})
                     });
                     return saved
@@ -1944,7 +1946,7 @@
                     <span style="font-size:1.8rem; color:var(--primary-maroon);">${score} / ${totalMarks} marks</span>
                     <span style="font-size:1rem; color:var(--text-muted); font-weight:normal; display:block;">(${percentage}%)</span>
                     <span style="font-size:0.95rem; font-weight:normal; display:block; margin-top:8px;">
-                        ${score >= (totalMarks * 0.7) ? '🎉 Excellent work! You passed this module.' : '💡 Review the explanations for incorrect answers and try again.'}
+                        ${score >= (totalMarks * 0.5) ? '🎉 Excellent work! You passed this module (pass mark 50%).' : '💡 Below the 50% pass mark — review the explanations for incorrect answers and try again.'}
                     </span>
                 </div>
             `;
@@ -2008,8 +2010,8 @@
             document.getElementById("modalOverlay").style.display = "none";
         }
     </script>
-    <script src="js/exam-engine.js?v=24"></script>
-    <script src="nav.js?v=28"></script>
-    <script src="js/pwa-install.js"></script>
+    <script src="js/exam-engine.js?v=29"></script>
+    <script src="nav.js?v=29"></script>
+    <script src="js/pwa-install.js?v=29"></script>
 </body>
 </html>

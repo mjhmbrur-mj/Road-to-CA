@@ -309,13 +309,13 @@ function renderUsers() {
 async function togglePremium(user, button) {
     const makePremium = user.premium !== true;
     const name = user.displayName || user.email || 'this user';
-    if (!window.confirm(makePremium ? `Make ${name} a Premium member? They will get the blue badge.` : `Remove Premium from ${name}?`)) return;
+    if (!window.confirm(makePremium ? `Make ${name} a Premium member? They will get the gold PREMIUM pill.` : `Remove Premium from ${name}?`)) return;
     button.disabled = true;
     try {
         await updateDoc(doc(db, 'users', user.id), { premium: makePremium });
         user.premium = makePremium;
         renderUsers();
-        setStatus(makePremium ? `${name} is now a Premium member with blue badge.` : `Premium removed from ${name}.`);
+        setStatus(makePremium ? `${name} is now a Premium member with the gold PREMIUM pill.` : `Premium removed from ${name}.`);
     } catch (error) {
         console.error('Unable to update premium status.', error);
         button.disabled = false;

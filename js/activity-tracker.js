@@ -6,7 +6,7 @@ const subjects = {
     btf: 'Business, Technology and Finance'
 };
 
-export async function saveQuizActivity({ subjectId, activityName, score, totalQuestions, topicReport }) {
+export async function saveQuizActivity({ subjectId, activityName, score, totalQuestions, topicReport, durationSeconds }) {
     const user = auth.currentUser;
     if (!user) return false;
 
@@ -56,15 +56,28 @@ export async function saveQuizActivity({ subjectId, activityName, score, totalQu
         completedAt: serverTimestamp()
     };
     if (topicReport !== undefined) activity.topicReport = topicReport;
+    // Real measured duration only; old results are never estimated.
+    if (Number.isInteger(durationSeconds) && durationSeconds > 0 && durationSeconds <= 21600) {
+        activity.durationSeconds = durationSeconds;
+    }
 
-    await addDoc(collection(db, 'users', user.uid, 'testResults'), activity);
+    try {
+        await addDoc(collection(db, 'users', user.uid, 'testResults'), activity);
+    } catch (error) {
+        // Until the latest Firestore rules (allowing durationSeconds) are
+        // published, retry once without the new field so saving never breaks.
+        if (activity.durationSeconds === undefined || error?.code !== 'permission-denied') throw error;
+        const { durationSeconds: _dropped, ...withoutDuration } = activity;
+        await addDoc(collection(db, 'users', user.uid, 'testResults'), withoutDuration);
+    }
     return true;
 }
 
-// Attempts already saved for one test (for the exam instructions display).
-// Returns null when signed out or unreadable; never blocks the exam.
-export async function countQuizAttempts(activityName) {
-    if (typeof activityName !== 'string' || !activityName.trim()) return null;
+// Signed-in state + attempts already saved for one test, counted from
+// testResults matching the exact test name. used is null when the count
+// could not be read.
+export async function getAttemptStatus(activityName) {
+    if (typeof activityName !== 'string' || !activityName.trim()) return { signedIn: false, used: null };
     let user = auth.currentUser;
     if (!user) {
         const { onAuthStateChanged } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js');
@@ -73,15 +86,20 @@ export async function countQuizAttempts(activityName) {
             setTimeout(() => { stop(); resolve(auth.currentUser); }, 2500);
         });
     }
-    if (!user) return null;
+    if (!user) return { signedIn: false, used: null };
     try {
         const snap = await getDocs(query(
             collection(db, 'users', user.uid, 'testResults'),
             where('testName', '==', activityName.trim())
         ));
-        return snap.size;
+        return { signedIn: true, used: snap.size };
     } catch (error) {
         console.error('Unable to count previous attempts.', error);
-        return null;
+        return { signedIn: true, used: null };
     }
+}
+
+export async function countQuizAttempts(activityName) {
+    const status = await getAttemptStatus(activityName);
+    return status.used;
 }

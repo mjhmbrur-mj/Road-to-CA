@@ -13,6 +13,20 @@
         sec = Math.max(0, sec);
         return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
     }
+    var PASS_MARK = 50;
+    var ATTEMPT_LIMIT = 5;
+    // Pure attempt gate (also used by logic tests). Guests are prompted to
+    // sign in so attempts can be counted; signed-in students who have used
+    // all 5 attempts for this test cannot start again.
+    function attemptGate(opts) {
+        var limit = opts.attemptsLimit || ATTEMPT_LIMIT;
+        var used = typeof opts.attemptsUsed === 'number' ? opts.attemptsUsed : null;
+        if (!opts.signedIn) return { state: 'guest', used: null, remaining: null, limit: limit };
+        if (used === null) return { state: 'unknown', used: null, remaining: null, limit: limit };
+        if (used >= limit) return { state: 'blocked', used: used, remaining: 0, limit: limit };
+        return { state: 'allowed', used: used, remaining: limit - used, limit: limit };
+    }
+
     // Pure scoring helper (also used by logic tests).
     function scoreExam(questions, answers, marksPerQuestion) {
         let correct = 0, wrong = 0, unanswered = 0;
@@ -163,7 +177,7 @@
                 '<div><b>' + result.percentage + '%</b>Percentage</div>' +
                 '<div><b>' + mins + ' min</b>Time taken</div></div>' +
                 '<p>Correct ' + result.correct + ' · Wrong ' + result.wrong + ' · Unanswered ' + result.unanswered +
-                ' · Flagged ' + result.flagged + ' · <b>' + (result.percentage >= 50 ? 'Pass' : 'Below pass mark') + '</b> (pass mark 50%)</p>' +
+                ' · Flagged ' + result.flagged + ' · <b>' + (result.percentage >= PASS_MARK ? 'Pass' : 'Below pass mark') + '</b> (pass mark ' + PASS_MARK + '%)</p>' +
                 '<p data-rex-save role="status">Saving your result...</p><div data-rex-extra></div>' +
                 '<p><button type="button" class="rex-btn primary" data-rex-retake>Retake Exam</button> ' +
                 (opts.exitHref ? '<a class="rex-btn" href="' + esc(opts.exitHref) + '">' + esc(opts.exitLabel || 'Back') + '</a>' : '') +
@@ -208,10 +222,32 @@
         });
 
         render();
-        const attemptsLine = opts.attemptsLabel ? '<p><b>Attempts:</b> ' + esc(opts.attemptsLabel) + '</p>' : '';
+        const gate = attemptGate(opts);
+        let attemptsLine = '';
+        if (gate.state === 'blocked') {
+            attemptsLine = '<div class="rex-warn" data-rex-attempts-blocked><b>You have used all ' + gate.limit +
+                ' attempts for this test.</b><br>Well done for practising — please revise the chapter and try a different test. ' +
+                'Your saved results and SWOT analysis are on your dashboard.</div>';
+        } else if (gate.state === 'guest') {
+            attemptsLine = '<div class="rex-warn" data-rex-guest-prompt><b>Please sign in with Google</b> so your ' +
+                gate.limit + ' attempts can be counted and your result and SWOT report saved to your dashboard. ' +
+                'You may continue as a guest, but the result will not be saved.</div>';
+        } else if (gate.state === 'allowed') {
+            attemptsLine = '<p data-rex-attempts><b>Attempts:</b> ' + gate.used + ' of ' + gate.limit +
+                ' used · ' + gate.remaining + ' remaining</p>';
+        } else if (opts.attemptsLabel) {
+            attemptsLine = '<p><b>Attempts:</b> ' + esc(opts.attemptsLabel) + '</p>';
+        }
+        const enterButton = gate.state === 'blocked'
+            ? ''
+            : '<button type="button" class="rex-btn primary" data-rex-enter>' +
+              (gate.state === 'guest' ? 'Continue as guest' : 'Enter into Exam') + '</button>';
+        const signInButton = gate.state === 'guest'
+            ? '<a class="rex-btn primary" data-rex-signin href="' + esc(opts.signInHref || 'profile.html') + '">Sign in with Google</a>'
+            : '';
         modal('<h2>' + esc(opts.title) + ' — Instructions</h2>' +
             '<p><b>' + total + ' questions</b> · ' + Math.round(opts.durationSeconds / 60) + ' minutes · ' +
-            marks + ' mark(s) per correct answer · ' + (total * marks) + ' marks total</p>' + attemptsLine +
+            marks + ' mark(s) per correct answer · ' + (total * marks) + ' marks total · pass mark ' + PASS_MARK + '%</p>' + attemptsLine +
             '<ul><li>Real CA exam environment: one question at a time, timer for the whole sitting.</li>' +
             '<li>You may skip a question and return using the numbered navigation panel.</li>' +
             '<li>Flag a question to review it later. Clear my choice removes your answer.</li>' +
@@ -219,13 +255,14 @@
             '<li>When time ends, the exam submits automatically.</li>' +
             '<li>After submitting, your SWOT analysis updates on your dashboard.</li></ul>' +
             '<div class="rex-row">' +
-            (opts.exitHref ? '<a class="rex-btn" href="' + esc(opts.exitHref) + '">Cancel</a>' : '<button type="button" class="rex-btn" data-rex-cancel2>Cancel</button>') +
-            '<button type="button" class="rex-btn primary" data-rex-enter>Enter into Exam</button></div>');
+            (opts.exitHref ? '<a class="rex-btn" href="' + esc(opts.exitHref) + '">' + (gate.state === 'blocked' ? 'Back' : 'Cancel') + '</a>' : '<button type="button" class="rex-btn" data-rex-cancel2>' + (gate.state === 'blocked' ? 'Close' : 'Cancel') + '</button>') +
+            signInButton + enterButton + '</div>');
         const cancel2 = modalBox.querySelector('[data-rex-cancel2]');
         if (cancel2) cancel2.addEventListener('click', () => { closeModal(); if (opts.onExit) opts.onExit(); });
-        modalBox.querySelector('[data-rex-enter]').addEventListener('click', begin);
+        const enter = modalBox.querySelector('[data-rex-enter]');
+        if (enter) enter.addEventListener('click', begin);
     }
 
-    if (typeof window !== 'undefined') window.RoadExam = { start: startExam, scoreExam: scoreExam };
-    if (typeof module !== 'undefined' && module.exports) module.exports = { scoreExam };
+    if (typeof window !== 'undefined') window.RoadExam = { start: startExam, scoreExam: scoreExam, attemptGate: attemptGate, PASS_MARK: PASS_MARK, ATTEMPT_LIMIT: ATTEMPT_LIMIT };
+    if (typeof module !== 'undefined' && module.exports) module.exports = { scoreExam, attemptGate, PASS_MARK, ATTEMPT_LIMIT };
 })();

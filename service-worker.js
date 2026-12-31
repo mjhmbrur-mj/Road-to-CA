@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-to-ca-site-shell-v28';
+const CACHE_NAME = 'road-to-ca-site-shell-v29';
 const APP_SHELL = [
     'index.html',
     'assurance.html',
@@ -10,6 +10,8 @@ const APP_SHELL = [
     'book-bazaar.html',
     'resources.html',
     'syllabus.html',
+    'admin.html',
+    'feedback-inbox.html',
     'manifest.webmanifest',
     'nav.css',
     'exam.css',
@@ -25,6 +27,15 @@ const APP_SHELL = [
     'js/topic-analysis.js',
     'js/activity-tracker.js',
     'js/firebase-client.js',
+    'js/feedback.js',
+    'js/admin.js',
+    'js/feedback-inbox.js',
+    'js/dashboard-charts.js',
+    'js/btf-mock-tests.js',
+    'js/btf-chapter3-question-bank.js',
+    'js/btf-chapter5-question-bank.js',
+    'js/btf-chapter12-question-bank.js',
+    'jsbtf-question-bank.js',
     'logo.png',
     'icons/road-to-ca-180.png',
     'icons/road-to-ca-192.png',
@@ -67,7 +78,7 @@ self.addEventListener('fetch', (event) => {
                     }
                     return response;
                 })
-                .catch(async () => (await caches.match(request)) || caches.match(new URL('index.html', self.registration.scope).href))
+                .catch(async () => (await caches.match(request, { ignoreSearch: true })) || caches.match(new URL('index.html', self.registration.scope).href))
         );
         return;
     }
@@ -81,6 +92,6 @@ self.addEventListener('fetch', (event) => {
                 }
                 return response;
             })
-            .catch(async () => caches.match(request))
+            .catch(async () => caches.match(request, { ignoreSearch: true }))
     );
 });

@@ -115,7 +115,7 @@ service cloud.firestore {
         && request.resource.data.blockReason is string
         && request.resource.data.blockReason.size() <= 200;
 
-      // Only the owner can grant or remove Premium (blue badge).
+      // Only the owner can grant or remove Premium (gold PREMIUM pill).
       // Students can never set their own premium field.
       allow update: if isInboxOwner()
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -128,7 +128,8 @@ service cloud.firestore {
           && !isBlockedUser(userId)
           && request.resource.data.keys().hasOnly([
             'subjectId', 'subjectName', 'testName',
-            'score', 'totalQuestions', 'completedAt', 'topicReport'
+            'score', 'totalQuestions', 'completedAt', 'topicReport',
+            'durationSeconds'
           ])
           && request.resource.data.keys().hasAll([
             'subjectId', 'subjectName', 'testName',
@@ -189,6 +190,10 @@ service cloud.firestore {
               && request.resource.data.topicReport.topics is list
               && request.resource.data.topicReport.topics.size() > 0
               && request.resource.data.topicReport.topics.size() <= 30))
+          && (!('durationSeconds' in request.resource.data)
+            || (request.resource.data.durationSeconds is int
+              && request.resource.data.durationSeconds > 0
+              && request.resource.data.durationSeconds <= 21600))
           && request.resource.data.completedAt == request.time;
 
         allow get, list: if isInboxOwner()

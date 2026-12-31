@@ -43,13 +43,10 @@ if (!test) {
     document.getElementById('beginTest').addEventListener('click', async () => {
         startPanel.hidden = true;
         examPanel.hidden = false;
-        let attemptsLabel = 'Sign in with Google to track attempts and save your SWOT report.';
+        let attemptStatus = { signedIn: false, used: null };
         try {
-            const { countQuizAttempts } = await import('./activity-tracker.js');
-            const used = await countQuizAttempts(activityName);
-            if (used !== null) {
-                attemptsLabel = `${used} attempt(s) already taken · ${Math.max(0, 5 - used)} of 5 remaining`;
-            }
+            const { getAttemptStatus } = await import('./activity-tracker.js');
+            attemptStatus = await getAttemptStatus(activityName);
         } catch (error) {
             console.error('Unable to load attempt count.', error);
         }
@@ -67,7 +64,9 @@ if (!test) {
             })),
             durationSeconds: 90 * 60,
             marksPerQuestion: 2,
-            attemptsLabel,
+            attemptsUsed: attemptStatus.used,
+            signedIn: attemptStatus.signedIn,
+            signInHref: 'profile.html',
             exitHref: 'mock-test.html',
             exitLabel: 'Exit to mock tests',
             onSubmit: async (result, responses, extraEl) => {
@@ -96,6 +95,7 @@ if (!test) {
                     activityName,
                     score: result.score,
                     totalQuestions: result.totalMarks,
+                    durationSeconds: result.timeTakenSeconds,
                     ...(topicReport && premiumReportAccess ? { topicReport } : {})
                 });
                 return saved

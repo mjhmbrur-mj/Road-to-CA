@@ -145,6 +145,13 @@ import('./js/feedback.js').catch((error) => {
 });
 
 document.addEventListener('click', (event) => {
+    const feedbackLink = event.target.closest('[data-feedback-open]');
+    if (feedbackLink) {
+        event.preventDefault();
+        const launcher = document.getElementById('feedback-launcher');
+        if (launcher) launcher.click();
+        return;
+    }
     const upcomingLink = event.target.closest('[data-upcoming]');
     if (!upcomingLink) return;
     event.preventDefault();
