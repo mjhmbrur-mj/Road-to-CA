@@ -199,31 +199,6 @@ function renderCharts() {
         'No feedback in this period yet.');
 }
 
-function userName(uid) {
-    const user = users.find((u) => u.id === uid);
-    return user ? (user.displayName || user.email || 'Student') : 'Student';
-}
-
-function renderRecent() {
-    const box = document.getElementById('recent-activity');
-    const recent = [...results]
-        .sort((a, b) => (toDate(b.completedAt)?.getTime() || 0) - (toDate(a.completedAt)?.getTime() || 0))
-        .slice(0, 12);
-    if (!recent.length) {
-        box.replaceChildren(emptyBox('No test activity yet.'));
-        return;
-    }
-    box.replaceChildren(...recent.map((r) => {
-        const item = el('div', 'item');
-        const main = el('div');
-        main.append(
-            el('div', '', `${userName(r.uid)} — ${r.testName || r.activityName || 'Test'}`),
-            el('div', 'meta', `${r.subjectName || ''} · ${dateLabel(r.completedAt)}`)
-        );
-        item.append(main, el('span', 'score', `${r.score}/${r.totalQuestions} (${Math.round(percent(r))}%)`));
-        return item;
-    }));
-}
 
 function renderUsers() {
     const box = document.getElementById('users');
@@ -557,7 +532,6 @@ function renderBooks() {
 function renderAll() {
     renderStats();
     renderCharts();
-    renderRecent();
     renderBooks();
     renderUsers();
 }
