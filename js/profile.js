@@ -150,11 +150,114 @@ function renderAccount(user) {
     }
 }
 
+
+function renderDashboardExtras(activities) {
+    const bestEl = document.getElementById('stat-best');
+    const passEl = document.getElementById('stat-pass');
+    const swotEl = document.getElementById('swot-summary');
+    const subjectEl = document.getElementById('subject-progress');
+    const historyEl = document.getElementById('score-history');
+    const analyticsSub = document.getElementById('analytics-sub');
+    if (!activities.length) {
+        if (bestEl) bestEl.textContent = '—';
+        if (passEl) passEl.textContent = '—';
+        if (swotEl) swotEl.innerHTML = '<p class="dash-sub">Complete a chapter or mock test while signed in — your SWOT analysis will appear here.</p>';
+        if (subjectEl) subjectEl.innerHTML = '<p class="dash-sub">No saved tests yet. Your subject progress will appear here.</p>';
+        if (historyEl) historyEl.innerHTML = '<p class="dash-sub">No saved tests yet.</p>';
+        return;
+    }
+    const pcts = activities.map(({ data }) => Math.round((data.score / data.totalQuestions) * 100));
+    if (bestEl) bestEl.textContent = `${Math.max(...pcts)}%`;
+    const passedCount = pcts.filter((p) => p >= 50).length;
+    if (passEl) passEl.textContent = `${Math.round((passedCount / pcts.length) * 100)}%`;
+    // SWOT prominent: latest saved topic report
+    const latestReportActivity = activities.find(({ data }) => getTopicReport(data.topicReport));
+    if (swotEl) {
+        if (latestReportActivity) {
+            const report = getTopicReport(latestReportActivity.data.topicReport);
+            const groups = [
+                ['💪 Strengths', report.topics.filter((t) => t.percentage >= 80)],
+                ['🎯 Weaknesses', report.topics.filter((t) => t.percentage < 60)],
+                ['🌱 Opportunities', report.topics.filter((t) => t.percentage >= 60 && t.percentage < 80)],
+                ['⚠️ Risks to readiness', report.topics.filter((t) => t.percentage < 40)]
+            ];
+            swotEl.replaceChildren();
+            const intro = document.createElement('p');
+            intro.className = 'dash-sub';
+            intro.textContent = `Latest SWOT from ${latestReportActivity.data.testName || latestReportActivity.data.activityName || 'your last test'} (${report.percentage}%). Full report is in Recent Exams below.`;
+            const grid = document.createElement('div');
+            grid.className = 'swot-grid';
+            groups.forEach(([title, topics]) => {
+                const box = document.createElement('div');
+                box.className = 'swot-box';
+                const h = document.createElement('h3');
+                h.textContent = title;
+                const body = document.createElement('p');
+                body.textContent = topics.length
+                    ? topics.slice(0, 4).map((t) => `${t.topic} (${t.percentage}%)`).join(' · ')
+                    : 'None in your latest report.';
+                box.append(h, body);
+                grid.appendChild(box);
+            });
+            swotEl.append(intro, grid);
+        } else {
+            swotEl.innerHTML = '<p class="dash-sub">Your SWOT report is generated after a chapter or mock test. Complete one while signed in and it will appear here.</p>';
+        }
+    }
+    // Subject progress
+    if (subjectEl) {
+        const bySubject = new Map();
+        activities.forEach(({ data }) => {
+            const list = bySubject.get(data.subjectName) || [];
+            list.push((data.score / data.totalQuestions) * 100);
+            bySubject.set(data.subjectName, list);
+        });
+        subjectEl.replaceChildren();
+        [...bySubject.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([name, list]) => {
+            const avg = Math.round(list.reduce((t, v) => t + v, 0) / list.length);
+            const row = document.createElement('div');
+            row.className = 'subject-row';
+            const label = document.createElement('span');
+            label.textContent = name;
+            const bar = document.createElement('span');
+            bar.className = 'subject-bar';
+            const fill = document.createElement('i');
+            fill.style.width = `${avg}%`;
+            bar.appendChild(fill);
+            const value = document.createElement('strong');
+            value.textContent = `${avg}% · ${list.length} test(s)`;
+            row.append(label, bar, value);
+            subjectEl.appendChild(row);
+        });
+    }
+    // Score history, latest 10, oldest to newest left to right
+    if (historyEl) {
+        const latest = pcts.slice(0, 10).reverse();
+        if (analyticsSub) analyticsSub.textContent = `Your latest ${latest.length} test score(s) · ${passedCount} of ${pcts.length} passed (50% pass mark).`;
+        historyEl.replaceChildren();
+        const bars = document.createElement('div');
+        bars.className = 'history-bars';
+        latest.forEach((p) => {
+            const col = document.createElement('div');
+            col.className = 'hcol';
+            const val = document.createElement('span');
+            val.className = 'hval';
+            val.textContent = `${p}%`;
+            const bar = document.createElement('div');
+            bar.className = 'hbar';
+            bar.style.height = `${Math.max(4, p)}%`;
+            col.append(val, bar);
+            bars.appendChild(col);
+        });
+        historyEl.appendChild(bars);
+    }
+}
+
 function renderActivities(activities) {
     renderedActivities = activities;
+    renderDashboardExtras(activities);
     activityList.replaceChildren();
     document.getElementById('stat-attempts').textContent = String(activities.length);
-    document.getElementById('stat-subjects').textContent = '7';
     if (!activities.length) {
         document.getElementById('stat-average').textContent = '—';
         const empty = document.createElement('div');
@@ -295,8 +398,7 @@ async function loadDashboard(user, version) {
         if (version !== authChangeVersion || auth.currentUser?.uid !== user.uid) return;
         document.getElementById('stat-attempts').textContent = '—';
         document.getElementById('stat-average').textContent = '—';
-        document.getElementById('stat-subjects').textContent = '7';
-        activityList.replaceChildren();
+            activityList.replaceChildren();
         const unavailable = document.createElement('p');
         unavailable.className = 'empty-state';
         unavailable.textContent = 'Test history is unavailable until your profile and Firestore rules are configured.';
@@ -364,8 +466,7 @@ onAuthStateChanged(auth, (user) => {
         } else {
             document.getElementById('stat-attempts').textContent = '—';
             document.getElementById('stat-average').textContent = '—';
-            document.getElementById('stat-subjects').textContent = '7';
-            activityList.replaceChildren();
+                    activityList.replaceChildren();
             setStatus('Loading your dashboard…');
         }
         void loadDashboard(user, version);

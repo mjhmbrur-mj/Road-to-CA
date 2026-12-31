@@ -13,6 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="nav.css?v=23">
+    <link rel="stylesheet" href="exam.css?v=24">
     <style>
         :root { --primary-maroon:#6B0518; --deep-maroon:#4A000E; --pure-white:#FFF; --off-white:#F8F9FA; --text-dark:#1F1F1F; --text-muted:#6C757D; --border-color:#E0E0E0; --pill-bg:rgba(107,5,24,.08); }
         * { box-sizing:border-box; margin:0; font-family:'Inter',sans-serif; }
@@ -113,6 +114,74 @@
                 ? 'Test Yourself'
                 : `Learn First: ${questionCount} MCQs`;
             intro.textContent = isTest ? '' : 'Check each answer to reveal its explanation.';
+            if (isTest) {
+                const activityName = hasChapterQuestionSet
+                    ? `Chapter ${chapter}: ${course.chapters[Number(chapter) - 1]}`
+                    : 'Timed BTF practice test';
+                const examBox = document.createElement('div');
+                grid.replaceWith(examBox);
+                (async () => {
+                    let attemptsLabel = 'Sign in with Google to track attempts and save your SWOT report.';
+                    try {
+                        const { countQuizAttempts } = await import('./js/activity-tracker.js');
+                        const used = await countQuizAttempts(activityName);
+                        if (used !== null) attemptsLabel = `${used} attempt(s) already taken · ${Math.max(0, 5 - used)} of 5 remaining`;
+                    } catch (error) { console.error('Unable to load attempt count.', error); }
+                    window.RoadExam.start({
+                        container: examBox,
+                        title: `BTF ${activityName}`,
+                        shortTitle: activityName,
+                        questions: questions.map((q) => ({
+                            text: q.question,
+                            options: q.options,
+                            correct: [q.correctAnswer],
+                            explanation: q.explanation,
+                            reference: q.chapter || 'Business, Technology & Finance',
+                            raw: q
+                        })),
+                        durationSeconds: examSettings.durationSeconds,
+                        marksPerQuestion: examSettings.marksPerQuestion,
+                        attemptsLabel,
+                        exitHref: 'course-chapters.html?course=btf',
+                        exitLabel: 'Exit Test',
+                        onSubmit: async (result, responses, extraEl) => {
+                            let topicReport;
+                            let premiumReportAccess = false;
+                            if (hasChapterQuestionSet) {
+                                try {
+                                    const { createTopicReport, renderTopicReport, previewTopicReport, hasPremiumReportAccess } = await import('./js/topic-analysis.js');
+                                    topicReport = createTopicReport({ subjectId: 'btf', chapterName: activityName, responses });
+                                    premiumReportAccess = hasPremiumReportAccess();
+                                    renderTopicReport(extraEl, topicReport, { locked: !premiumReportAccess });
+                                    if (premiumReportAccess) {
+                                        const download = document.createElement('button');
+                                        download.className = 'btn btn-outline topic-report-download';
+                                        download.type = 'button';
+                                        download.textContent = 'Preview / Download PDF';
+                                        download.addEventListener('click', () => previewTopicReport(topicReport, activityName));
+                                        extraEl.appendChild(download);
+                                    }
+                                } catch (error) {
+                                    console.error('Unable to generate the BTF topic report.', error);
+                                }
+                            }
+                            const { saveQuizActivity } = await import('./js/activity-tracker.js');
+                            const saved = await saveQuizActivity({
+                                subjectId: 'btf',
+                                activityName,
+                                score: result.score,
+                                totalQuestions: result.totalMarks,
+                                ...(topicReport && premiumReportAccess ? { topicReport } : {})
+                            });
+                            return saved
+                                ? (topicReport && premiumReportAccess
+                                    ? 'Result and SWOT report saved to your student dashboard.'
+                                    : 'Saved to your student dashboard.')
+                                : 'Sign in with Google before a quiz to save results to your dashboard.';
+                        }
+                    });
+                })();
+            } else {
             const quiz = document.createElement('div'); quiz.className = 'quiz-view';
             if (isTest) {
                 const initialMinutes = String(Math.floor(examSettings.durationSeconds / 60)).padStart(2, '0');
@@ -212,6 +281,7 @@
                 timerInterval = setInterval(() => { remainingSeconds -= 1; document.getElementById('timerDisplay').textContent = `${String(Math.floor(remainingSeconds / 60)).padStart(2, '0')}:${String(remainingSeconds % 60).padStart(2, '0')}`; if (remainingSeconds <= 0) submitTest(); }, 1000);
             }
             grid.replaceWith(quiz);
+            }
         } else {
             intro.textContent = `${chapterCount} chapters available for guided study and timed practice.`;
             for (let index = 1; index <= chapterCount; index += 1) {
@@ -230,6 +300,7 @@
             }
         }
     </script>
+    <script src="js/exam-engine.js?v=24"></script>
     <script src="nav.js?v=23"></script>
     <script src="js/pwa-install.js"></script>
 </body>

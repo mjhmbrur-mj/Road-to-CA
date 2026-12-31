@@ -178,7 +178,7 @@ service cloud.firestore {
               && request.resource.data.topicReport.percentage >= 0
               && request.resource.data.topicReport.percentage <= 100
               && request.resource.data.topicReport.passed is bool
-              && request.resource.data.topicReport.passed == (request.resource.data.topicReport.percentage >= 45)
+              && request.resource.data.topicReport.passed == (request.resource.data.topicReport.percentage >= 50)
               && request.resource.data.topicReport.topics is list
               && request.resource.data.topicReport.topics.size() > 0
               && request.resource.data.topicReport.topics.size() <= 30))

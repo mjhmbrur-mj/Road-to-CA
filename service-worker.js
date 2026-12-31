@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-to-ca-site-shell-v23';
+const CACHE_NAME = 'road-to-ca-site-shell-v24';
 const APP_SHELL = [
     'index.html',
     'assurance.html',
@@ -12,6 +12,8 @@ const APP_SHELL = [
     'syllabus.html',
     'manifest.webmanifest',
     'nav.css',
+    'exam.css',
+    'js/exam-engine.js',
     'nav.js',
     'js/pwa-install.js',
     'js/mock-test.js',

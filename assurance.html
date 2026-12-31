@@ -13,6 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="nav.css?v=23">
+    <link rel="stylesheet" href="exam.css?v=24">
     
     <style>
         :root {
@@ -84,7 +85,7 @@
         .modal-content {
             background: var(--pure-white);
             border-radius: 10px;
-            max-width: 850px;
+            max-width: 1280px;
             width: 100%;
             max-height: 90vh;
             overflow-y: auto;
@@ -1806,8 +1807,8 @@
             document.getElementById("modalOverlay").style.display = "flex";
         }
 
-        // Open "Test You" Modal using chapter-specific settings where available.
-        function openTestMode(chIndex) {
+        // Open "Test You" in the shared real CA exam environment.
+        async function openTestMode(chIndex) {
             clearInterval(timerInterval);
             isQuizSubmitted = false;
             const ch = assuranceChapters[chIndex];
@@ -1815,76 +1816,68 @@
             const examSettings = ch.examSettings || { durationSeconds: 50 * 60, marksPerQuestion: 1 };
             currentActivityName = ch.name;
             currentQuestionsList = ch.testQuestions || ch.questions;
-
             document.getElementById("modalTitle").innerText = ch.name;
             const totalMarks = currentQuestionsList.length * examSettings.marksPerQuestion;
-            const markLabel = examSettings.marksPerQuestion === 1 ? 'mark' : 'marks';
-            document.getElementById("modalSubtitle").innerText = `Test You — Timed Practice Exam (${currentQuestionsList.length} MCQs · ${totalMarks} marks · ${examSettings.marksPerQuestion} ${markLabel} each)`;
-
-            let totalSeconds = examSettings.durationSeconds;
-            const initialMinutes = Math.floor(totalSeconds / 60);
-            const formattedMinutes = String(initialMinutes).padStart(2, '0');
-
-            let html = `
-                <div class="timer-box">
-                    <span><i class="fa-solid fa-stopwatch"></i> Exam Timer</span>
-                    <span class="timer-badge" id="timerDisplay">${formattedMinutes}:00</span>
-                </div>
-                <form id="quizForm">
-            `;
-
-            currentQuestionsList.forEach((item, qIdx) => {
-                const isMultiSelect = Array.isArray(item.answer);
-                html += `
-                    <div class="mcq-box" id="qBox_${qIdx}">
-                        <div class="mcq-question">${item.q}</div>
-                        ${item.options.map((opt, oIdx) => `
-                            <label class="option-item" style="display:flex;">
-                                <span><input type="${isMultiSelect ? 'checkbox' : 'radio'}" name="q_${qIdx}" value="${oIdx}" style="margin-right:8px;"> ${opt}</span>
-                                <span id="icon_${qIdx}_${oIdx}"></span>
-                            </label>
-                        `).join('')}
-                        <div id="expBox_${qIdx}"></div>
-                    </div>
-                `;
-            });
-
-            html += `
-                <button type="button" class="btn btn-solid" id="submitBtn" style="width:100%; justify-content:center; padding:0.8rem; font-size:1rem;" onclick="submitQuiz()">
-                    Submit Test & View Results
-                </button>
-            </form>
-            <div id="quizScore" style="margin-top: 1.5rem; text-align:center; font-weight:700; font-size:1.2rem; color:var(--deep-maroon);"></div>
-            <div id="exitContainer" style="display:none; text-align:center; margin-top: 1.5rem;">
-                <button class="btn btn-outline" style="padding: 0.8rem 2.5rem; font-size:1rem;" onclick="closeModal()">
-                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Exit Test
-                </button>
-            </div>
-            `;
-
-            document.getElementById("modalBody").innerHTML = html;
+            document.getElementById("modalSubtitle").innerText = `Test You — Real CA Exam Environment (${currentQuestionsList.length} MCQs · ${totalMarks} marks · ${examSettings.marksPerQuestion} mark(s) each)`;
             document.getElementById("modalOverlay").style.display = "flex";
-
-            // Start Timer Counter
-            timerInterval = setInterval(() => {
-                totalSeconds--;
-                let mins = Math.floor(totalSeconds / 60);
-                let secs = totalSeconds % 60;
-                
-                mins = mins < 10 ? '0' + mins : mins;
-                secs = secs < 10 ? '0' + secs : secs;
-
-                const timerElement = document.getElementById("timerDisplay");
-                if (timerElement) {
-                    timerElement.innerText = `${mins}:${secs}`;
+            let attemptsLabel = 'Sign in with Google to track attempts and save your SWOT report.';
+            try {
+                const { countQuizAttempts } = await import('./js/activity-tracker.js');
+                const used = await countQuizAttempts(currentActivityName);
+                if (used !== null) attemptsLabel = `${used} attempt(s) already taken · ${Math.max(0, 5 - used)} of 5 remaining`;
+            } catch (error) { console.error('Unable to load attempt count.', error); }
+            window.RoadExam.start({
+                container: document.getElementById("modalBody"),
+                title: `Assurance ${ch.name}`,
+                shortTitle: ch.name,
+                questions: currentQuestionsList.map((item) => ({
+                    text: item.q,
+                    options: item.options,
+                    correct: Array.isArray(item.answer) ? item.answer : [item.answer],
+                    explanation: item.explanation,
+                    reference: ch.name,
+                    raw: item
+                })),
+                durationSeconds: examSettings.durationSeconds,
+                marksPerQuestion: examSettings.marksPerQuestion,
+                attemptsLabel,
+                exitLabel: 'Exit Test',
+                onExit: closeModal,
+                onRetake: () => openTestMode(chIndex),
+                onSubmit: async (result, responses, extraEl) => {
+                    let topicReport;
+                    let premiumReportAccess = false;
+                    try {
+                        const { createTopicReport, renderTopicReport, previewTopicReport, hasPremiumReportAccess } = await import('./js/topic-analysis.js');
+                        topicReport = createTopicReport({ subjectId: 'assurance', chapterName: currentActivityName, responses });
+                        premiumReportAccess = hasPremiumReportAccess();
+                        renderTopicReport(extraEl, topicReport, { locked: !premiumReportAccess });
+                        if (premiumReportAccess) {
+                            const downloadButton = document.createElement('button');
+                            downloadButton.className = 'btn btn-outline topic-report-download';
+                            downloadButton.type = 'button';
+                            downloadButton.textContent = 'Preview / Download PDF';
+                            downloadButton.addEventListener('click', () => previewTopicReport(topicReport, currentActivityName));
+                            extraEl.appendChild(downloadButton);
+                        }
+                    } catch (error) {
+                        console.error('Unable to generate the Assurance topic report.', error);
+                    }
+                    const { saveQuizActivity } = await import('./js/activity-tracker.js');
+                    const saved = await saveQuizActivity({
+                        subjectId: 'assurance',
+                        activityName: currentActivityName,
+                        score: result.score,
+                        totalQuestions: result.totalMarks,
+                        ...(topicReport && premiumReportAccess ? { topicReport } : {})
+                    });
+                    return saved
+                        ? (topicReport && premiumReportAccess
+                            ? 'Test result and SWOT report saved to your student dashboard.'
+                            : 'Test result saved to your student dashboard.')
+                        : 'Sign in with Google before a quiz to save results to your dashboard.';
                 }
-
-                if (totalSeconds <= 0) {
-                    clearInterval(timerInterval);
-                    alert("Time is up! Your answers are being submitted automatically.");
-                    submitQuiz();
-                }
-            }, 1000);
+            });
         }
 
         // Evaluate Quiz Results
@@ -2015,6 +2008,7 @@
             document.getElementById("modalOverlay").style.display = "none";
         }
     </script>
+    <script src="js/exam-engine.js?v=24"></script>
     <script src="nav.js?v=23"></script>
     <script src="js/pwa-install.js"></script>
 </body>

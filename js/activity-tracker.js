@@ -1,5 +1,5 @@
 import { auth, db } from './firebase-client.js';
-import { addDoc, collection, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { addDoc, collection, getDocs, query, serverTimestamp, where } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const subjects = {
     assurance: 'Assurance',
@@ -59,4 +59,29 @@ export async function saveQuizActivity({ subjectId, activityName, score, totalQu
 
     await addDoc(collection(db, 'users', user.uid, 'testResults'), activity);
     return true;
+}
+
+// Attempts already saved for one test (for the exam instructions display).
+// Returns null when signed out or unreadable; never blocks the exam.
+export async function countQuizAttempts(activityName) {
+    if (typeof activityName !== 'string' || !activityName.trim()) return null;
+    let user = auth.currentUser;
+    if (!user) {
+        const { onAuthStateChanged } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js');
+        user = await new Promise((resolve) => {
+            const stop = onAuthStateChanged(auth, (u) => { stop(); resolve(u); });
+            setTimeout(() => { stop(); resolve(auth.currentUser); }, 2500);
+        });
+    }
+    if (!user) return null;
+    try {
+        const snap = await getDocs(query(
+            collection(db, 'users', user.uid, 'testResults'),
+            where('testName', '==', activityName.trim())
+        ));
+        return snap.size;
+    } catch (error) {
+        console.error('Unable to count previous attempts.', error);
+        return null;
+    }
 }
